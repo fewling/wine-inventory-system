@@ -10,7 +10,7 @@ export const SUPPLIERS = [
   {
     name: 'SUP-001',
     supplier_name: 'Bordeaux Fine Imports',
-    supplier_group: 'All Supplier Groups',
+    supplier_group: 'Wine Importers',
     supplier_type: 'Company',
     email_id: 'orders@bordeaux-imports.example',
     wine_default_lead_time_days: 10,
@@ -18,7 +18,7 @@ export const SUPPLIERS = [
   {
     name: 'SUP-002',
     supplier_name: 'Napa Valley Vintners',
-    supplier_group: 'All Supplier Groups',
+    supplier_group: 'Wine Importers',
     supplier_type: 'Company',
     email_id: 'supply@napavintners.example',
     wine_default_lead_time_days: 7,
@@ -26,7 +26,7 @@ export const SUPPLIERS = [
   {
     name: 'SUP-003',
     supplier_name: 'Champagne House Direct',
-    supplier_group: 'All Supplier Groups',
+    supplier_group: 'Wine Importers',
     supplier_type: 'Company',
     email_id: 'export@champagnedirect.example',
     wine_default_lead_time_days: 14,
@@ -34,7 +34,7 @@ export const SUPPLIERS = [
   {
     name: 'SUP-004',
     supplier_name: 'Tuscany & Provence Estates',
-    supplier_group: 'All Supplier Groups',
+    supplier_group: 'Wine Importers',
     supplier_type: 'Company',
     email_id: 'trade@tuscanyprovence.example',
     wine_default_lead_time_days: 5,
@@ -266,6 +266,20 @@ export async function seedErpNext({
     {
       uom_name: 'Bottle',
       must_be_whole_number: 1,
+    },
+    fetchImpl,
+  );
+
+  // 2b. Ensure non-group Supplier Group ("Wine Importers")
+  await upsertDoc(
+    baseUrl,
+    headers,
+    'Supplier Group',
+    'Wine Importers',
+    {
+      supplier_group_name: 'Wine Importers',
+      parent_supplier_group: 'All Supplier Groups',
+      is_group: 0,
     },
     fetchImpl,
   );
