@@ -1,87 +1,119 @@
 import {
+  BadRequestException,
   Body,
   Controller,
-  Delete,
   Get,
+  HttpCode,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
   Query,
-  Req,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
-import { Roles } from '../common/auth.guard';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
-  CreateWineDto,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiSecurity,
+  ApiTags,
+} from '@nestjs/swagger';
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '../common/enums/role.enum';
+import {
+  CreateItemDto,
   ImportCsvDto,
-  ListItemsQueryDto,
-  UpdateWineDto,
-} from './items.dto';
+  ImportCsvResultDto,
+  InventorySummaryReportDto,
+  QueryItemsDto,
+  UpdateItemDto,
+  WineItemDto,
+  WineProfileDto,
+} from './dto/item.dto';
 import { ItemsService } from './items.service';
 
-@ApiTags('Items Master')
-@ApiSecurity('api-key')
-@Controller('api/items')
+@ApiTags('Items & Inventory')
+@ApiSecurity('x-api-key')
+@ApiSecurity('x-user-role')
+@Controller('api/v1')
 export class ItemsController {
   constructor(private readonly itemsService: ItemsService) {}
 
-  @Get()
-  @ApiOperation({ summary: 'List wine SKUs with filtering and sorting' })
-  listItems(@Query() query: ListItemsQueryDto) {
-    return this.itemsService.listItems(query);
+  @Get('items')
+  @Roles(Role.ADMIN, Role.BUYER, Role.CASHIER, Role.ANALYST, Role.AI_AGENT)
+  @ApiOperation({ summary: 'List wine items with filtering and sorting' })
+  async findAll(@Query() query: QueryItemsDto) {
+    return this.itemsService.findAll({
+      category: query.category,
+      search: query.search,
+      lowStockOnly:
+        query.lowStockOnly !== undefined
+          ? query.lowStockOnly === 'true'
+          : undefined,
+      activeOnly:
+        query.activeOnly !== undefined ? query.activeOnly === 'true' : true,
+      sortBy: query.sortBy,
+      sortOrder: query.sortOrder,
+      limit: query.limit,
+      offset: query.offset,
+    });
   }
 
-  @Get('reports/summary')
+  @Get('items/:sku')
+  @Roles(Role.ADMIN, Role.BUYER, Role.CASHIER, Role.ANALYST, Role.AI_AGENT)
+  @ApiOperation({ summary: 'Get single wine item profile with recent stock ledger' })
+  async findOne(@Param('sku') sku: string): Promise<WineProfileDto> {
+    return this.itemsService.findOne(sku);
+  }
+
+  @Post('items')
+  @Roles(Role.ADMIN, Role.BUYER)
+  @ApiOperation({ summary: 'Create a new wine item' })
+  async create(@Body() dto: CreateItemDto): Promise<WineItemDto> {
+    return this.itemsService.create(dto);
+  }
+
+  @Patch('items/:sku')
+  @Roles(Role.ADMIN, Role.BUYER)
+  @ApiOperation({ summary: 'Update wine item metadata or prices' })
+  async update(
+    @Param('sku') sku: string,
+    @Body() dto: UpdateItemDto,
+  ): Promise<WineItemDto> {
+    return this.itemsService.update(sku, dto);
+  }
+
+  @Post('items/import-csv')
+  @HttpCode(200)
+  @Roles(Role.ADMIN, Role.BUYER)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  @ApiConsumes('application/json', 'multipart/form-data')
   @ApiOperation({
-    summary: 'Inventory master summary by category, overall totals, and low-stock items',
+    summary: 'Batch import wines from CSV (JSON csvContent or multipart file)',
   })
-  getSummaryReport() {
-    return this.itemsService.getSummaryReport();
+  @ApiBody({ type: ImportCsvDto })
+  async importCsv(
+    @Body() dto: ImportCsvDto,
+    @UploadedFile() file?: Express.Multer.File,
+  ): Promise<ImportCsvResultDto> {
+    const csvContent = file?.buffer
+      ? file.buffer.toString('utf8')
+      : dto?.csvContent;
+
+    if (!csvContent || csvContent.trim().length === 0) {
+      throw new BadRequestException(
+        'Either csvContent (JSON) or file (multipart/form-data) must be provided',
+      );
+    }
+
+    return this.itemsService.importCsv(csvContent);
   }
 
-  @Get(':id')
-  @ApiOperation({
-    summary: 'Get wine details, preferred supplier, and last 20 stock movements',
-  })
-  getItemById(@Param('id', ParseIntPipe) id: number) {
-    return this.itemsService.getItemById(id);
-  }
-
-  @Post()
-  @Roles('ADMIN', 'BUYER')
-  @ApiOperation({
-    summary: 'Create a new wine SKU (initial stock recorded via INFLOW ledger movement)',
-  })
-  createItem(@Body() dto: CreateWineDto, @Req() req: any) {
-    return this.itemsService.createItem(dto, req.actor || 'USER:buyer');
-  }
-
-  @Patch(':id')
-  @Roles('ADMIN', 'BUYER')
-  @ApiOperation({
-    summary: 'Update mutable wine fields (direct current_stock overwrite is forbidden)',
-  })
-  updateItem(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateWineDto,
-  ) {
-    return this.itemsService.updateItem(id, dto);
-  }
-
-  @Delete(':id')
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Soft-delete a wine SKU (is_active = false)' })
-  softDeleteItem(@Param('id', ParseIntPipe) id: number) {
-    return this.itemsService.softDeleteItem(id);
-  }
-
-  @Post('import-csv')
-  @Roles('ADMIN', 'BUYER')
-  @ApiOperation({
-    summary: 'Bulk import/upsert wines from CSV with formula-injection sanitization',
-  })
-  importCsv(@Body() dto: ImportCsvDto, @Req() req: any) {
-    return this.itemsService.importCsv(dto.csv, req.actor || 'USER:buyer');
+  @Get('reports/inventory-summary')
+  @Roles(Role.ADMIN, Role.BUYER, Role.CASHIER, Role.ANALYST, Role.AI_AGENT)
+  @ApiOperation({ summary: 'Get Inventory Master Summary report' })
+  async getInventorySummary(): Promise<InventorySummaryReportDto> {
+    return this.itemsService.getInventorySummary();
   }
 }

@@ -1,41 +1,35 @@
-import 'dotenv/config';
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { NestExpressApplication } from '@nestjs/platform-express';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import * as express from 'express';
 import helmet from 'helmet';
-import { join } from 'path';
 import { AppModule } from './app.module';
 
-async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  const logger = new Logger('Bootstrap');
-
-  // HTTP Security Headers (relaxed CSP for Tailwind/Chart.js CDN in demo dashboard)
-  app.use(
-    helmet({
-      contentSecurityPolicy: false,
-      crossOriginEmbedderPolicy: false,
-    }),
-  );
-
-  // CORS & Payload Size Limits (5MB max for batch CSV imports)
-  app.enableCors({
-    origin: process.env.CORS_ORIGIN || '*',
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: [
-      'Content-Type',
-      'x-api-key',
-      'x-user-role',
-      'x-actor-name',
-      'x-request-id',
-    ],
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
   });
-  app.use(express.json({ limit: '5mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 
-  // Global DTO ValidationPipe
+  app.use(helmet({ contentSecurityPolicy: false }));
+
+  const rawOrigins = (process.env.CORS_ORIGINS || '*').trim();
+  const origin =
+    rawOrigins === '*' || rawOrigins.length === 0
+      ? true
+      : rawOrigins
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean);
+
+  app.enableCors({
+    origin,
+    allowedHeaders: ['Content-Type', 'x-api-key', 'x-user-role', 'x-request-id'],
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+  });
+
+  app.useBodyParser('json', { limit: '5mb' });
+  app.useBodyParser('urlencoded', { extended: true, limit: '5mb' });
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -45,35 +39,26 @@ async function bootstrap() {
     }),
   );
 
-  // Serve Interactive Web Dashboard from public/
-  app.useStaticAssets(join(__dirname, '..', 'public'));
-
-  // Swagger / OpenAPI Documentation (/api/docs)
-  const config = new DocumentBuilder()
-    .setTitle('Wine Inventory System API')
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Wine Inventory System Sidecar API')
     .setDescription(
-      'Enterprise Wine Inventory System (NestJS + PostgreSQL 16 + AI Intelligence + MCP Server). Default demo API Key: `gourmet-demo-key-2026`.',
+      'ERPNext + NestJS AI Forecasting & MCP Gateway Sidecar REST API',
     )
     .setVersion('1.0.0')
-    .addApiKey({ type: 'apiKey', name: 'x-api-key', in: 'header' }, 'api-key')
+    .addApiKey({ type: 'apiKey', name: 'x-api-key', in: 'header' }, 'x-api-key')
     .addApiKey(
-      {
-        type: 'apiKey',
-        name: 'x-user-role',
-        in: 'header',
-        description: 'ADMIN | BUYER | CASHIER | ANALYST | AI_AGENT',
-      },
-      'user-role',
+      { type: 'apiKey', name: 'x-user-role', in: 'header' },
+      'x-user-role',
     )
     .build();
-  const document = SwaggerModule.createDocument(app, config);
+
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api/docs', app, document);
 
+  app.enableShutdownHooks();
+
   const port = Number(process.env.PORT || 3000);
-  await app.listen(port);
-  logger.log(`Wine Inventory System running on http://localhost:${port}`);
-  logger.log(`Swagger UI: http://localhost:${port}/api/docs`);
-  logger.log(`MCP Server: POST http://localhost:${port}/mcp`);
+  await app.listen(port, '0.0.0.0');
 }
 
 bootstrap();

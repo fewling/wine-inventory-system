@@ -9,79 +9,76 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiSecurity, ApiTags } from '@nestjs/swagger';
-import { Roles } from '../common/auth.guard';
+import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '../common/enums/role.enum';
+import type { RequestWithContext } from '../common/guards/api-key-rbac.guard';
 import {
-  CreateCustomerDto,
-  CreateSalesOrderDto,
-  UpdatePaymentStatusDto,
-} from './sales.dto';
+  CreateSalesInvoiceDto,
+  DailySalesQueryDto,
+  DailySalesReportDto,
+  QuerySalesInvoicesDto,
+  SalesInvoiceDto,
+  UpdateInvoiceStatusDto,
+  UpdateInvoiceStatusResultDto,
+} from './dto/sales.dto';
 import { SalesService } from './sales.service';
 
-@ApiTags('Sales')
-@ApiSecurity('api-key')
-@Controller('api/sales')
+@ApiTags('Sales & Daily Outflow')
+@ApiSecurity('x-api-key')
+@ApiSecurity('x-user-role')
+@Controller('api/v1')
 export class SalesController {
   constructor(private readonly salesService: SalesService) {}
 
-  @Get('customers')
-  @ApiOperation({ summary: 'List all customers' })
-  listCustomers() {
-    return this.salesService.listCustomers();
+  @Get('sales/invoices')
+  @Roles(Role.ADMIN, Role.CASHIER, Role.ANALYST, Role.AI_AGENT)
+  @ApiOperation({ summary: 'List sales invoices' })
+  async listInvoices(@Query() query: QuerySalesInvoicesDto) {
+    return this.salesService.listInvoices(query);
   }
 
-  @Post('customers')
-  @Roles('ADMIN', 'CASHIER')
-  @ApiOperation({ summary: 'Create a new customer' })
-  createCustomer(@Body() dto: CreateCustomerDto) {
-    return this.salesService.createCustomer(dto);
-  }
-
-  @Get('orders')
-  @ApiOperation({ summary: 'List recent sales orders with customer and items' })
-  @ApiQuery({ name: 'limit', required: false, type: Number })
-  listOrders(@Query('limit') limit?: string) {
-    return this.salesService.listOrders(limit ? Number(limit) : 50);
-  }
-
-  @Get('orders/:id/receipt')
-  @ApiOperation({ summary: 'Get structured Sales Receipt for an order' })
-  getReceipt(@Param('id', ParseIntPipe) id: number) {
-    return this.salesService.getReceipt(id);
-  }
-
-  @Post('orders')
-  @Roles('ADMIN', 'CASHIER')
-  @ApiOperation({
-    summary: 'Record a sales order, atomically deduct stock, and issue receipt',
-  })
-  createOrder(@Body() dto: CreateSalesOrderDto, @Req() req: any) {
-    const actor = req?.actor || 'USER:cashier';
-    return this.salesService.createOrder(dto, actor);
-  }
-
-  @Patch('orders/:id/payment')
-  @Roles('ADMIN', 'CASHIER')
-  @ApiOperation({
-    summary:
-      'Update payment status; transitioning to REFUNDED atomically restores stock',
-  })
-  updatePaymentStatus(
+  @Get('sales/invoices/:id')
+  @Roles(Role.ADMIN, Role.CASHIER, Role.ANALYST, Role.AI_AGENT)
+  @ApiOperation({ summary: 'Get sales invoice by ID with line items' })
+  async getInvoice(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdatePaymentStatusDto,
-    @Req() req: any,
-  ) {
-    const actor = req?.actor || 'USER:cashier';
-    return this.salesService.updatePaymentStatus(id, dto, actor);
+  ): Promise<SalesInvoiceDto> {
+    return this.salesService.getInvoice(id);
   }
 
-  @Get('reports/daily-outflow')
+  @Post('sales/invoices')
+  @Roles(Role.ADMIN, Role.CASHIER)
   @ApiOperation({
     summary:
-      'Daily sales outflow report by category, contribution, top wines, and totals',
+      'Create sales invoice with atomic stock deduction and oversell guard',
   })
-  @ApiQuery({ name: 'days', required: false, type: Number })
-  getDailyOutflowReport(@Query('days') days?: string) {
-    return this.salesService.getDailyOutflowReport(days ? Number(days) : 30);
+  async createInvoice(
+    @Body() dto: CreateSalesInvoiceDto,
+    @Req() req: RequestWithContext,
+  ): Promise<SalesInvoiceDto> {
+    return this.salesService.createInvoice(dto, req.userRole || 'USER');
+  }
+
+  @Patch('sales/invoices/:id/status')
+  @Roles(Role.ADMIN, Role.CASHIER)
+  @ApiOperation({
+    summary:
+      'Update invoice payment status (supports idempotent REFUNDED stock restoration)',
+  })
+  async updateInvoiceStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateInvoiceStatusDto,
+  ): Promise<UpdateInvoiceStatusResultDto> {
+    return this.salesService.updateInvoiceStatus(id, dto.paymentStatus);
+  }
+
+  @Get('reports/daily-sales')
+  @Roles(Role.ADMIN, Role.CASHIER, Role.ANALYST, Role.AI_AGENT)
+  @ApiOperation({ summary: 'Get Daily Sales Outflow report' })
+  async getDailySalesReport(
+    @Query() query: DailySalesQueryDto,
+  ): Promise<DailySalesReportDto> {
+    return this.salesService.getDailySalesReport(query.days ?? 30);
   }
 }

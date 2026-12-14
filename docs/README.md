@@ -1,42 +1,48 @@
-# Documentation Index — Gourmet Grouping Wine Inventory System
+# Documentation Index
 
-Welcome to the technical documentation for the **Gourmet Grouping Wine Inventory System** (`NestJS 10` · `PostgreSQL 16` · `TypeScript` · `MCP 2024-11-05`).
-
-This documentation is organized into modular architectural, database, API/MCP, security, AI intelligence, and QA chapters, alongside Architecture Decision Records (ADRs).
+Start with the root [README.md](../README.md) for the high-level overview and 1-command startup, then use this index to jump to the section you want to review.
 
 ---
 
-## Documentation Map & Assessment Alignment
+## Directory Hierarchy
 
-| Document | Focus Area | Assessment Criteria Coverage |
-| --- | --- | --- |
-| [01-architecture.md](./01-architecture.md) | System Architecture & External Integration | End-to-end Mermaid architecture, module boundaries (Items, Purchasing, Sales, AI Analytics, MCP), external POS/ERP/EDI/CSV/AI integration patterns, and Phase 2 Enterprise Roadmap (`warehouse_id`, OIDC/Entra ID, Redis throttler, `pgAudit`/PITR). |
-| [02-database-design.md](./02-database-design.md) | Database Schema, Triggers & Views | 10-table Mermaid `erDiagram`, constraints & indexes, Single Source of Truth stock ledger trigger (`trg_sync_wine_stock` / `fn_sync_wine_stock()`), Weighted Average Cost (WAC) formula, partial PO receiving, idempotent refund stock restoration, and 3 SQL reporting views. |
-| [03-api-and-mcp-spec.md](./03-api-and-mcp-spec.md) | REST API & MCP JSON-RPC 2.0 Spec | Complete REST endpoint reference across Modules 1–4 + `/health` + Swagger (`/api/docs`), RBAC role matrix, and MCP JSON-RPC 2.0 specification (`POST /mcp`, 7 tools, 2 resources, error codes, client setup). |
-| [04-security-and-ops.md](./04-security-and-ops.md) | Security Pipeline & Operations | Strict NestJS request lifecycle (Helmet, CORS, 5 MB limit, `x-request-id` logger, `ThrottlerGuard`, always-on `ApiKeyRbacGuard`, `ValidationPipe`, `PgExceptionFilter`), CSV formula-injection sanitization, and Docker/DB operations guide. |
-| [05-ai-analytics-design.md](./05-ai-analytics-design.md) | AI Demand Intelligence & Governance | Quantitative 90-day velocity & seasonalized forecast formulas, Days-of-Cover stockout risk tiers, censored-demand detection, z-score anomaly detection (`z >= 2.2 && qty >= 5`), slow-mover tied-up capital, prompt-injection-safe LLM narrative adapter + deterministic fallback, and human-in-the-loop Draft PO governance. |
-| [06-samples-and-qa.md](./06-samples-and-qa.md) | Sample Payloads & Automated QA | Concrete input/output walkthroughs (CSV batch import, PO + GRN WAC calculation, POS sale + receipt + refund, AI insights report, MCP JSON-RPC calls) and E2E test suite coverage (`npm run test:e2e`). |
-
----
-
-## Architecture Decision Records (ADRs)
-
-| ADR | Decision | Status |
-| --- | --- | --- |
-| [ADR-001: Immutable Stock Ledger & Trigger Sync](./adr/001-stock-ledger-trigger.md) | All stock mutations append to `stock_movements`; PostgreSQL trigger `trg_sync_wine_stock` atomically updates `wines.current_stock` guarded by `CHECK (current_stock >= 0)`. | Accepted |
-| [ADR-002: Human-in-the-Loop MCP Governance](./adr/002-mcp-human-in-the-loop.md) | MCP server exposes read/analytics tools and restricts AI purchasing writes strictly to `status = 'DRAFT'` POs with `created_by = 'AI_AGENT:mcp'` and `idempotency_key` deduplication. | Accepted |
+```text
+docs/
+├── README.md                              # This index & role-based reading paths
+├── 01-architecture/
+│   └── TECHNICAL_SPEC.md                  # System architecture, ERD, security/RBAC, Cloud & CI/CD roadmap
+├── 02-contracts/
+│   ├── erpnext-contract.md                # ERPNext DocTypes, Custom Fields, PostgreSQL schema & views
+│   └── sidecar-contract.md                # NestJS REST DTOs, AI forecast formulas & MCP JSON-RPC 2.0 spec
+├── 03-engineering/
+│   └── AI_WORKFLOW.md                     # Contract-first multi-agent workflow, architecture critique & AI governance
+└── 04-operations/
+    └── TEST_AND_DEMO_GUIDE.md             # 5-minute reviewer walkthrough (ERPNext Desk, Dashboard, MCP, E2E tests)
+```
 
 ---
 
-## Quick Links to Executable Artifacts
+## Reading Paths by Reviewer Role
 
-- **Database SQL:**
-  - [sql/01_schema.sql](../sql/01_schema.sql) — Normalized 10-table PostgreSQL 16 schema, indexes, and `trg_sync_wine_stock` trigger.
-  - [sql/02_views.sql](../sql/02_views.sql) — Operational reporting views (`v_inventory_master_summary`, `v_supplier_inflow_monthly`, `v_daily_sales_outflow`).
-  - [sql/03_seed.sql](../sql/03_seed.sql) — 90-day realistic dataset (5 suppliers, 5 customers, 16 wine SKUs, 3 procurement waves, POS sales, slow movers, zero-stock censored SKU, and spike anomalies).
-- **Sample Data & Payloads:**
-  - [sample-data/wines-import.csv](../sample-data/wines-import.csv) — Batch catalog CSV import fixture.
-  - [sample-data/sample-requests.json](../sample-data/sample-requests.json) — Ready-to-run REST & MCP JSON-RPC 2.0 request payloads.
-  - [sample-data/sample-ai-report.json](../sample-data/sample-ai-report.json) — Serialized AI Insights report for the 90-day dataset.
-- **Automated Verification:**
-  - [test/e2e.test.mjs](../test/e2e.test.mjs) — End-to-end integration tests (`npm run test:e2e`).
+### 1. Fast 5-Minute Review (Hiring Manager / HR / Lead)
+1. [Root README](../README.md): Architecture, 4 core modules, 1-command startup.
+2. [Test & Demo Guide](./04-operations/TEST_AND_DEMO_GUIDE.md): Live click-through for ERPNext Desk (`:8085`), Dashboard (`:3000`), and MCP.
+3. [AI Engineering Workflow](./03-engineering/AI_WORKFLOW.md): Pre-code architecture critique and AI governance rules.
+
+### 2. System Analyst / Solution Architect
+1. [Technical Specification](./01-architecture/TECHNICAL_SPEC.md): Full system design, PostgreSQL ERD, ERPNext DocType mapping, RBAC matrix, and Day-2 Cloud/CI-CD plan.
+2. [ERPNext & SQL Contract](./02-contracts/erpnext-contract.md): Data model, reporting views, stock ledger trigger, and CSV sanitization rules.
+3. [AI Engineering Workflow](./03-engineering/AI_WORKFLOW.md): Build-vs.-buy rationale and failure-mode fixes.
+
+### 3. Backend / API / AI Engineer
+1. [Sidecar & MCP Contract](./02-contracts/sidecar-contract.md): REST endpoints, DTO validation, AI forecasting formulas, z-score anomaly detection, and `POST /mcp` JSON-RPC 2.0 tool schemas.
+2. [Technical Specification](./01-architecture/TECHNICAL_SPEC.md): ACID transaction invariants (`SELECT ... FOR UPDATE`, WAC, idempotent refunds) and middleware pipeline.
+3. [Test & Demo Guide](./04-operations/TEST_AND_DEMO_GUIDE.md): `curl` checks and `npm run test:e2e` (22 automated tests).
+
+---
+
+## Supporting Assets
+
+- **SQL DDL, Views & 90-Day Seed:** [`sql/`](../sql/) (`001_schema.sql`, `002_views.sql`, `003_seed.sql`)
+- **ERPNext Fixtures & UI Automation:** [`erpnext/`](../erpnext/) (`custom_fields.json`, `property_setters.json`, `desk_ui_config.json`, `configure-desk-ui.mjs`)
+- **Sample CSVs (All 4 Modules):** [`sample-data/`](../sample-data/) (`wines-import.csv`, `purchasing-po-import.csv`, `sales-pos-import.csv`, `ai-seasonal-params.csv`)

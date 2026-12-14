@@ -1,0 +1,105 @@
+[
+  {
+    "doctype": "Custom Field",
+    "name": "Item-wine_vintage_year",
+    "dt": "Item",
+    "fieldname": "wine_vintage_year",
+    "label": "Wine Vintage Year",
+    "fieldtype": "Int",
+    "insert_after": "item_name",
+    "reqd": 0,
+    "description": "Wine harvest vintage year (1900..2100)"
+  },
+  {
+    "doctype": "Custom Field",
+    "name": "Item-wine_region",
+    "dt": "Item",
+    "fieldname": "wine_region",
+    "label": "Wine Region",
+    "fieldtype": "Data",
+    "insert_after": "wine_vintage_year",
+    "reqd": 0,
+    "description": "Wine appellation or geographic region"
+  },
+  {
+    "doctype": "Custom Field",
+    "name": "Item-wine_category",
+    "dt": "Item",
+    "fieldname": "wine_category",
+    "label": "Wine Category",
+    "fieldtype": "Select",
+    "options": "Red\nWhite\nSparkling\nRose",
+    "insert_after": "wine_region",
+    "reqd": 0,
+    "description": "Wine category classification"
+  },
+  {
+    "doctype": "Custom Field",
+    "name": "Item-wine_reorder_level",
+    "dt": "Item",
+    "fieldname": "wine_reorder_level",
+    "label": "Wine Reorder Level",
+    "fieldtype": "Int",
+    "default": "10",
+    "insert_after": "wine_category",
+    "description": "Minimum stock threshold before reorder alert"
+  },
+  {
+    "doctype": "Custom Field",
+    "name": "Item-wine_lead_time_days",
+    "dt": "Item",
+    "fieldname": "wine_lead_time_days",
+    "label": "Wine Lead Time Days",
+    "fieldtype": "Int",
+    "default": "7",
+    "insert_after": "wine_reorder_level",
+    "description": "Supplier replenishment lead time in days"
+  },
+  {
+    "doctype": "Custom Field",
+    "name": "Supplier-wine_default_lead_time_days",
+    "dt": "Supplier",
+    "fieldname": "wine_default_lead_time_days",
+    "label": "Default Lead Time Days",
+    "fieldtype": "Int",
+    "default": "7",
+    "insert_after": "supplier_name",
+    "description": "Default supplier replenishment lead time in days"
+  },
+  {
+    "doctype": "Custom Field",
+    "name": "Purchase Order-wine_created_by",
+    "dt": "Purchase Order",
+    "fieldname": "wine_created_by",
+    "label": "Created By",
+    "fieldtype": "Data",
+    "default": "USER",
+    "insert_after": "schedule_date",
+    "description": "Actor or MCP agent identifier that created the Purchase Order"
+  },
+  {
+    "doctype": "Custom Field",
+    "name": "Purchase Order-wine_idempotency_key",
+    "dt": "Purchase Order",
+    "fieldname": "wine_idempotency_key",
+    "label": "Idempotency Key",
+    "fieldtype": "Data",
+    "read_only": 1,
+    "unique": 1,
+    "no_copy": 1,
+    "insert_after": "wine_created_by",
+    "description": "Deduplication key for governed AI/MCP Draft PO creation"
+  },
+  {
+    "doctype": "Custom Field",
+    "name": "POS Invoice-wine_payment_status",
+    "dt": "POS Invoice",
+    "fieldname": "wine_payment_status",
+    "label": "Wine Payment Status",
+    "fieldtype": "Select",
+    "options": "PENDING\nPAID\nREFUNDED",
+    "default": "PENDING",
+    "insert_after": "is_return",
+    "description": "Payment lifecycle status synchronized with Wine Inventory Sidecar"
+  }
+]

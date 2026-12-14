@@ -2,10 +2,11 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AnalyticsModule } from './analytics/analytics.module';
-import { ApiKeyRbacGuard } from './common/auth.guard';
-import { PgExceptionFilter } from './common/pg-exception.filter';
-import { RequestLoggerMiddleware } from './common/request-logger.middleware';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { ApiKeyRbacGuard } from './common/guards/api-key-rbac.guard';
+import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware';
 import { DatabaseModule } from './database/database.module';
+import { ErpClientModule } from './erp-client/erp-client.module';
 import { HealthController } from './health.controller';
 import { ItemsModule } from './items/items.module';
 import { McpModule } from './mcp/mcp.module';
@@ -16,11 +17,12 @@ import { SalesModule } from './sales/sales.module';
   imports: [
     ThrottlerModule.forRoot([
       {
-        ttl: 60000,
-        limit: 120,
+        ttl: Number(process.env.THROTTLE_TTL_MS || 60000),
+        limit: Number(process.env.THROTTLE_LIMIT || 120),
       },
     ]),
     DatabaseModule,
+    ErpClientModule,
     ItemsModule,
     PurchasingModule,
     SalesModule,
@@ -39,12 +41,12 @@ import { SalesModule } from './sales/sales.module';
     },
     {
       provide: APP_FILTER,
-      useClass: PgExceptionFilter,
+      useClass: AllExceptionsFilter,
     },
   ],
 })
 export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer) {
+  configure(consumer: MiddlewareConsumer): void {
     consumer.apply(RequestLoggerMiddleware).forRoutes('*');
   }
 }

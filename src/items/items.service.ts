@@ -1,610 +1,703 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { parse } from 'csv-parse/sync';
 import { DatabaseService } from '../database/database.service';
 import {
-  CreateWineDto,
-  ListItemsQueryDto,
-  UpdateWineDto,
-  WINE_CATEGORIES,
+  CreateItemDto,
+  ImportCsvErrorDto,
+  ImportCsvResultDto,
+  InventoryCategorySummaryDto,
+  InventorySummaryReportDto,
+  StockLedgerEntryDto,
+  UpdateItemDto,
   WineCategory,
-} from './items.dto';
+  WineItemDto,
+  WineProfileDto,
+} from './dto/item.dto';
 
-const SORT_COLUMN_WHITELIST: Record<string, string> = {
-  sku: 'w.sku',
-  wine_name: 'w.wine_name',
-  vintage_year: 'w.vintage_year',
-  category: 'w.category',
-  unit_cost: 'w.unit_cost',
-  selling_price: 'w.selling_price',
-  current_stock: 'w.current_stock',
-  reorder_level: 'w.reorder_level',
+interface WineRow {
+  id: number;
+  sku: string;
+  wine_name: string;
+  vintage_year: number;
+  region: string;
+  category: WineCategory;
+  unit_cost: string | number;
+  selling_price: string | number;
+  stock_qty: number;
+  reorder_level: number;
+  lead_time_days: number;
+  is_active: boolean;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+interface StockLedgerRow {
+  id: number;
+  sku: string;
+  voucher_type: string;
+  voucher_no: string;
+  qty_delta: number;
+  qty_after: number;
+  unit_cost: string | number;
+  valuation_rate_after: string | number;
+  posting_at: Date | string;
+}
+
+const SORT_COLUMN_MAP: Record<string, string> = {
+  sku: 'sku',
+  wine_name: 'wine_name',
+  vintage_year: 'vintage_year',
+  unit_cost: 'unit_cost',
+  selling_price: 'selling_price',
+  stock_qty: 'stock_qty',
 };
+
+const SKU_REGEX = /^[A-Za-z0-9._][A-Za-z0-9._-]{1,63}$/;
+const FORMULA_PREFIX_REGEX = /^[\s\t\r]*[=+\-@]|^[\t\r]/;
 
 @Injectable()
 export class ItemsService {
   constructor(private readonly db: DatabaseService) {}
 
-  private normalizeWineRow(row: any) {
-    if (!row) return row;
+  private mapWineRow(row: WineRow): WineItemDto {
+    const stockQty = Number(row.stock_qty);
+    const reorderLevel = Number(row.reorder_level);
     return {
-      ...row,
-      unit_cost: Number(row.unit_cost),
-      selling_price: Number(row.selling_price),
-      vintage_year: Number(row.vintage_year),
-      reorder_level: Number(row.reorder_level),
-      current_stock: Number(row.current_stock),
-      lead_time_days: Number(row.lead_time_days),
+      id: Number(row.id),
+      sku: row.sku,
+      wineName: row.wine_name,
+      vintageYear: Number(row.vintage_year),
+      region: row.region,
+      category: row.category,
+      unitCost: Number(row.unit_cost),
+      sellingPrice: Number(row.selling_price),
+      stockQty,
+      reorderLevel,
+      leadTimeDays: Number(row.lead_time_days),
+      isActive: Boolean(row.is_active),
+      isLowStock: stockQty <= reorderLevel,
+      createdAt: new Date(row.created_at).toISOString(),
+      updatedAt: new Date(row.updated_at).toISOString(),
     };
   }
 
-  private sanitizeCsvText(value: string): string {
-    const trimmed = (value ?? '').trim();
-    // Neutralize CSV formula injection (Excel/Sheets: =, +, -, @)
-    return trimmed.replace(/^[\t\r\s]*[=+\-@]+/, '').trim();
+  private mapLedgerRow(row: StockLedgerRow): StockLedgerEntryDto {
+    return {
+      id: Number(row.id),
+      sku: row.sku,
+      voucherType: row.voucher_type,
+      voucherNo: row.voucher_no,
+      qtyDelta: Number(row.qty_delta),
+      qtyAfter: Number(row.qty_after),
+      unitCost: Number(row.unit_cost),
+      valuationRateAfter: Number(row.valuation_rate_after),
+      postingAt: new Date(row.posting_at).toISOString(),
+    };
   }
 
-  private parseCsvLine(line: string): string[] {
-    const result: string[] = [];
-    let current = '';
-    let inQuotes = false;
-
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (inQuotes) {
-        if (ch === '"') {
-          if (i + 1 < line.length && line[i + 1] === '"') {
-            current += '"';
-            i++;
-          } else {
-            inQuotes = false;
-          }
-        } else {
-          current += ch;
-        }
-      } else if (ch === '"') {
-        inQuotes = true;
-      } else if (ch === ',') {
-        result.push(current);
-        current = '';
-      } else {
-        current += ch;
-      }
-    }
-    result.push(current);
-    return result;
-  }
-
-  async listItems(query: ListItemsQueryDto) {
+  async findAll(query?: {
+    category?: 'Red' | 'White' | 'Sparkling' | 'Rose';
+    search?: string;
+    lowStockOnly?: boolean;
+    activeOnly?: boolean;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+    limit?: number;
+    offset?: number;
+  }): Promise<{ items: WineItemDto[]; total: number; limit: number; offset: number }> {
     const conditions: string[] = [];
     const params: any[] = [];
 
-    const activeOnly = query.activeOnly !== 'false';
+    const activeOnly =
+      query?.activeOnly === undefined
+        ? true
+        : query.activeOnly === true || (query.activeOnly as unknown) === 'true';
+
     if (activeOnly) {
-      conditions.push('w.is_active = TRUE');
+      conditions.push(`is_active = TRUE`);
     }
 
-    if (query.search && query.search.trim()) {
+    if (query?.category) {
+      params.push(query.category);
+      conditions.push(`category = $${params.length}`);
+    }
+
+    if (query?.search && query.search.trim().length > 0) {
       params.push(`%${query.search.trim()}%`);
       const idx = params.length;
       conditions.push(
-        `(w.sku ILIKE $${idx} OR w.wine_name ILIKE $${idx} OR w.region ILIKE $${idx} OR w.category ILIKE $${idx})`,
+        `(sku ILIKE $${idx} OR wine_name ILIKE $${idx} OR region ILIKE $${idx})`,
       );
     }
 
-    if (query.category && query.category.trim()) {
-      params.push(query.category.trim());
-      conditions.push(`LOWER(w.category) = LOWER($${params.length})`);
+    const lowStockOnly =
+      query?.lowStockOnly === true || (query?.lowStockOnly as unknown) === 'true';
+    if (lowStockOnly) {
+      conditions.push(`stock_qty <= reorder_level`);
     }
-
-    if (query.region && query.region.trim()) {
-      params.push(`%${query.region.trim()}%`);
-      conditions.push(`w.region ILIKE $${params.length}`);
-    }
-
-    if (query.lowStock === 'true') {
-      conditions.push('w.current_stock <= w.reorder_level');
-    }
-
-    const sortCol =
-      (query.sortBy && SORT_COLUMN_WHITELIST[query.sortBy]) || 'w.sku';
-    const sortDir =
-      query.sortOrder && query.sortOrder.toUpperCase() === 'DESC'
-        ? 'DESC'
-        : 'ASC';
 
     const whereClause =
       conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-    const sql = `
-      SELECT
-        w.*,
-        s.name AS supplier_name,
-        s.supplier_code
-      FROM wines w
-      LEFT JOIN suppliers s ON s.id = w.preferred_supplier_id
-      ${whereClause}
-      ORDER BY ${sortCol} ${sortDir}, w.id ASC
-    `;
+    const sortColumn = SORT_COLUMN_MAP[query?.sortBy || 'sku'] || 'sku';
+    const sortDirection = query?.sortOrder === 'desc' ? 'DESC' : 'ASC';
+    const limit = Math.min(200, Math.max(1, Number(query?.limit ?? 50)));
+    const offset = Math.max(0, Number(query?.offset ?? 0));
 
-    const res = await this.db.query(sql, params);
-    return res.rows.map((r) => this.normalizeWineRow(r));
-  }
+    const countResult = await this.db.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count FROM wines ${whereClause}`,
+      params,
+    );
+    const total = Number(countResult.rows[0]?.count ?? 0);
 
-  async getSummaryReport() {
-    const [summaryRes, lowStockRes] = await Promise.all([
-      this.db.query('SELECT * FROM v_inventory_master_summary'),
-      this.db.query(`
-        SELECT
-          w.*,
-          s.name AS supplier_name,
-          s.supplier_code
-        FROM wines w
-        LEFT JOIN suppliers s ON s.id = w.preferred_supplier_id
-        WHERE w.is_active = TRUE AND w.current_stock <= w.reorder_level
-        ORDER BY (w.reorder_level - w.current_stock) DESC, w.current_stock ASC, w.sku ASC
-      `),
-    ]);
-
-    const byCategory = summaryRes.rows.map((row) => ({
-      category: row.category,
-      active_skus: Number(row.active_skus),
-      total_bottles: Number(row.total_bottles),
-      cost_valuation: Number(row.cost_valuation),
-      retail_valuation: Number(row.retail_valuation),
-      low_stock_skus: Number(row.low_stock_skus),
-    }));
-
-    const totals = byCategory.reduce(
-      (acc, row) => ({
-        totalActiveSkus: acc.totalActiveSkus + row.active_skus,
-        totalBottles: acc.totalBottles + row.total_bottles,
-        totalCostValuation: Number(
-          (acc.totalCostValuation + row.cost_valuation).toFixed(2),
-        ),
-        totalRetailValuation: Number(
-          (acc.totalRetailValuation + row.retail_valuation).toFixed(2),
-        ),
-        lowStockCount: acc.lowStockCount + row.low_stock_skus,
-      }),
-      {
-        totalActiveSkus: 0,
-        totalBottles: 0,
-        totalCostValuation: 0,
-        totalRetailValuation: 0,
-        lowStockCount: 0,
-      },
+    const dataParams = [...params, limit, offset];
+    const itemsResult = await this.db.query<WineRow>(
+      `SELECT id, sku, wine_name, vintage_year, region, category,
+              unit_cost, selling_price, stock_qty, reorder_level,
+              lead_time_days, is_active, created_at, updated_at
+       FROM wines
+       ${whereClause}
+       ORDER BY ${sortColumn} ${sortDirection}, id ASC
+       LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length}`,
+      dataParams,
     );
 
     return {
-      byCategory,
-      totals,
-      lowStockItems: lowStockRes.rows.map((r) => this.normalizeWineRow(r)),
+      items: itemsResult.rows.map((r) => this.mapWineRow(r)),
+      total,
+      limit,
+      offset,
     };
   }
 
-  async getItemById(id: number) {
-    const wineRes = await this.db.query(
-      `
-      SELECT
-        w.*,
-        s.name AS supplier_name,
-        s.supplier_code,
-        s.contact_email AS supplier_email,
-        s.country AS supplier_country,
-        s.default_lead_time_days AS supplier_lead_time_days
-      FROM wines w
-      LEFT JOIN suppliers s ON s.id = w.preferred_supplier_id
-      WHERE w.id = $1
-      `,
-      [id],
+  async findOne(sku: string): Promise<WineProfileDto> {
+    const wineResult = await this.db.query<WineRow>(
+      `SELECT id, sku, wine_name, vintage_year, region, category,
+              unit_cost, selling_price, stock_qty, reorder_level,
+              lead_time_days, is_active, created_at, updated_at
+       FROM wines
+       WHERE sku = $1`,
+      [sku],
     );
 
-    if (wineRes.rows.length === 0) {
-      throw new NotFoundException(`Wine with id ${id} not found`);
+    const wineRow = wineResult.rows[0];
+    if (!wineRow) {
+      throw new NotFoundException(`Wine SKU '${sku}' not found`);
     }
 
-    const row = wineRes.rows[0];
-    const movementsRes = await this.db.query(
-      `
-      SELECT *
-      FROM stock_movements
-      WHERE wine_id = $1
-      ORDER BY created_at DESC, id DESC
-      LIMIT 20
-      `,
-      [id],
+    const ledgerResult = await this.db.query<StockLedgerRow>(
+      `SELECT id, sku, voucher_type, voucher_no, qty_delta, qty_after,
+              unit_cost, valuation_rate_after, posting_at
+       FROM stock_ledger_entries
+       WHERE sku = $1
+       ORDER BY posting_at DESC, id DESC
+       LIMIT 20`,
+      [sku],
     );
 
-    const preferred_supplier = row.preferred_supplier_id
-      ? {
-          id: row.preferred_supplier_id,
-          supplier_code: row.supplier_code,
-          name: row.supplier_name,
-          contact_email: row.supplier_email,
-          country: row.supplier_country,
-          default_lead_time_days: Number(row.supplier_lead_time_days),
-        }
-      : null;
-
     return {
-      ...this.normalizeWineRow(row),
-      preferred_supplier,
-      stock_movements: movementsRes.rows.map((m) => ({
-        ...m,
-        quantity_delta: Number(m.quantity_delta),
-        unit_cost_snapshot:
-          m.unit_cost_snapshot !== null ? Number(m.unit_cost_snapshot) : null,
-      })),
+      ...this.mapWineRow(wineRow),
+      recentLedger: ledgerResult.rows.map((r) => this.mapLedgerRow(r)),
     };
   }
 
-  async createItem(dto: CreateWineDto, actor = 'USER:buyer') {
-    const initialStock = dto.initial_stock ?? 0;
-
+  async create(dto: CreateItemDto): Promise<WineItemDto> {
     return this.db.withTransaction(async (client) => {
-      const insertRes = await client.query(
-        `
-        INSERT INTO wines (
-          sku,
-          wine_name,
-          vintage_year,
-          region,
-          category,
-          unit_cost,
-          selling_price,
-          reorder_level,
-          current_stock,
-          preferred_supplier_id,
-          lead_time_days
-        )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9, $10)
-        RETURNING *
-        `,
+      const existing = await client.query<{ id: number }>(
+        `SELECT id FROM wines WHERE sku = $1`,
+        [dto.sku],
+      );
+      if (existing.rows.length > 0) {
+        throw new ConflictException(`Wine SKU '${dto.sku}' already exists`);
+      }
+
+      const stockQty = dto.stockQty ?? 0;
+      const reorderLevel = dto.reorderLevel ?? 10;
+      const leadTimeDays = dto.leadTimeDays ?? 7;
+
+      const insertRes = await client.query<WineRow>(
+        `INSERT INTO wines (
+           sku, wine_name, vintage_year, region, category,
+           unit_cost, selling_price, stock_qty, reorder_level, lead_time_days
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING id, sku, wine_name, vintage_year, region, category,
+                   unit_cost, selling_price, stock_qty, reorder_level,
+                   lead_time_days, is_active, created_at, updated_at`,
         [
-          dto.sku.trim(),
-          dto.wine_name.trim(),
-          dto.vintage_year,
+          dto.sku,
+          dto.wineName.trim(),
+          dto.vintageYear,
           dto.region.trim(),
           dto.category,
-          dto.unit_cost,
-          dto.selling_price,
-          dto.reorder_level ?? 12,
-          dto.preferred_supplier_id ?? null,
-          dto.lead_time_days ?? 7,
+          dto.unitCost,
+          dto.sellingPrice,
+          stockQty,
+          reorderLevel,
+          leadTimeDays,
         ],
       );
 
-      let wine = insertRes.rows[0];
-
-      if (initialStock > 0) {
+      if (stockQty > 0) {
         await client.query(
-          `
-          INSERT INTO stock_movements (
-            wine_id,
-            movement_type,
-            quantity_delta,
-            unit_cost_snapshot,
-            reference_type,
-            reference_id,
-            actor
-          )
-          VALUES ($1, 'INFLOW', $2, $3, 'MANUAL', $4, $5)
-          `,
+          `INSERT INTO stock_ledger_entries (
+             sku, voucher_type, voucher_no, qty_delta, qty_after,
+             unit_cost, valuation_rate_after
+           )
+           VALUES ($1, 'OPENING', $2, $3, $4, $5, $6)`,
           [
-            wine.id,
-            initialStock,
-            dto.unit_cost,
-            `INIT-${wine.sku}`,
-            actor,
+            dto.sku,
+            `OPENING-${dto.sku}`,
+            stockQty,
+            stockQty,
+            dto.unitCost,
+            dto.unitCost,
           ],
         );
-
-        const refreshed = await client.query(
-          'SELECT * FROM wines WHERE id = $1',
-          [wine.id],
-        );
-        wine = refreshed.rows[0];
       }
 
-      return this.normalizeWineRow(wine);
+      return this.mapWineRow(insertRes.rows[0]);
     });
   }
 
-  async updateItem(id: number, dto: UpdateWineDto) {
-    // Explicit allowlist of mutable fields — never allow direct overwrite of current_stock
-    const allowedFields: Array<keyof UpdateWineDto> = [
-      'sku',
-      'wine_name',
-      'vintage_year',
-      'region',
-      'category',
-      'unit_cost',
-      'selling_price',
-      'reorder_level',
-      'preferred_supplier_id',
-      'lead_time_days',
-      'is_active',
-    ];
-
-    const setClauses: string[] = [];
+  async update(sku: string, dto: UpdateItemDto): Promise<WineItemDto> {
+    const sets: string[] = [];
     const params: any[] = [];
 
-    for (const field of allowedFields) {
-      if (dto[field] !== undefined) {
-        const value =
-          typeof dto[field] === 'string'
-            ? (dto[field] as string).trim()
-            : dto[field];
-        params.push(value);
-        setClauses.push(`${field} = $${params.length}`);
-      }
+    if (dto.wineName !== undefined) {
+      params.push(dto.wineName.trim());
+      sets.push(`wine_name = $${params.length}`);
+    }
+    if (dto.vintageYear !== undefined) {
+      params.push(dto.vintageYear);
+      sets.push(`vintage_year = $${params.length}`);
+    }
+    if (dto.region !== undefined) {
+      params.push(dto.region.trim());
+      sets.push(`region = $${params.length}`);
+    }
+    if (dto.category !== undefined) {
+      params.push(dto.category);
+      sets.push(`category = $${params.length}`);
+    }
+    if (dto.sellingPrice !== undefined) {
+      params.push(dto.sellingPrice);
+      sets.push(`selling_price = $${params.length}`);
+    }
+    if (dto.reorderLevel !== undefined) {
+      params.push(dto.reorderLevel);
+      sets.push(`reorder_level = $${params.length}`);
+    }
+    if (dto.leadTimeDays !== undefined) {
+      params.push(dto.leadTimeDays);
+      sets.push(`lead_time_days = $${params.length}`);
+    }
+    if (dto.isActive !== undefined) {
+      params.push(dto.isActive);
+      sets.push(`is_active = $${params.length}`);
     }
 
-    if (setClauses.length === 0) {
-      throw new BadRequestException('No updatable fields provided');
+    if (sets.length === 0) {
+      const profile = await this.findOne(sku);
+      const { recentLedger: _omit, ...item } = profile;
+      return item;
     }
 
-    setClauses.push('updated_at = NOW()');
-    params.push(id);
-
-    const res = await this.db.query(
-      `
-      UPDATE wines
-      SET ${setClauses.join(', ')}
-      WHERE id = $${params.length}
-      RETURNING *
-      `,
+    params.push(sku);
+    const result = await this.db.query<WineRow>(
+      `UPDATE wines
+       SET ${sets.join(', ')}
+       WHERE sku = $${params.length}
+       RETURNING id, sku, wine_name, vintage_year, region, category,
+                 unit_cost, selling_price, stock_qty, reorder_level,
+                 lead_time_days, is_active, created_at, updated_at`,
       params,
     );
 
-    if (res.rows.length === 0) {
-      throw new NotFoundException(`Wine with id ${id} not found`);
+    if (result.rows.length === 0) {
+      throw new NotFoundException(`Wine SKU '${sku}' not found`);
     }
 
-    return this.normalizeWineRow(res.rows[0]);
+    return this.mapWineRow(result.rows[0]);
   }
 
-  async softDeleteItem(id: number) {
-    const res = await this.db.query(
-      `
-      UPDATE wines
-      SET is_active = FALSE, updated_at = NOW()
-      WHERE id = $1
-      RETURNING *
-      `,
-      [id],
-    );
-
-    if (res.rows.length === 0) {
-      throw new NotFoundException(`Wine with id ${id} not found`);
-    }
-
-    return {
-      message: `Wine ${res.rows[0].sku} soft-deleted`,
-      wine: this.normalizeWineRow(res.rows[0]),
-    };
-  }
-
-  async importCsv(csvContent: string, actor = 'USER:buyer') {
-    const rawLines = csvContent
-      .replace(/\r\n/g, '\n')
-      .replace(/\r/g, '\n')
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
-
-    if (rawLines.length === 0) {
+  async importCsv(rawCsv: string): Promise<ImportCsvResultDto> {
+    if (!rawCsv || rawCsv.trim().length === 0) {
       throw new BadRequestException('CSV content is empty');
     }
 
-    const firstRow = this.parseCsvLine(rawLines[0]).map((h) =>
-      h.trim().toLowerCase(),
-    );
-    const hasHeader = firstRow[0] === 'sku' && firstRow.includes('wine_name');
-    const startIndex = hasHeader ? 1 : 0;
+    let records: Record<string, string>[];
+    try {
+      records = parse(rawCsv, {
+        columns: true,
+        skip_empty_lines: true,
+        trim: false,
+        bom: true,
+        relax_column_count: true,
+      }) as Record<string, string>[];
+    } catch {
+      throw new BadRequestException('Malformed CSV content');
+    }
 
+    const errors: ImportCsvErrorDto[] = [];
     let imported = 0;
     let updated = 0;
-    let failed = 0;
-    const errors: Array<{ row: number; sku?: string; error: string }> = [];
+    let rejected = 0;
+    let sanitizedCount = 0;
 
-    for (let i = startIndex; i < rawLines.length; i++) {
+    for (let i = 0; i < records.length; i++) {
       const rowNum = i + 1;
-      const cols = this.parseCsvLine(rawLines[i]);
+      const row = records[i];
 
-      if (cols.length < 7) {
-        failed++;
+      const rawSku = String(row.sku ?? '');
+      const sku = rawSku.trim();
+      if (FORMULA_PREFIX_REGEX.test(rawSku) || !SKU_REGEX.test(sku)) {
+        rejected++;
         errors.push({
           row: rowNum,
-          sku: cols[0]?.trim(),
-          error:
-            'Expected at least 7 columns: sku,wine_name,vintage_year,region,category,unit_cost,selling_price[,reorder_level,initial_stock]',
+          sku: sku || undefined,
+          error: 'Invalid or unsafe SKU format',
         });
         continue;
       }
 
-      const sku = this.sanitizeCsvText(cols[0]);
-      const wine_name = this.sanitizeCsvText(cols[1]);
-      const vintage_year = Number.parseInt(cols[2]?.trim(), 10);
-      const region = this.sanitizeCsvText(cols[3]);
-      const rawCategory = this.sanitizeCsvText(cols[4]);
-      const matchedCategory = WINE_CATEGORIES.find(
-        (c) => c.toLowerCase() === rawCategory.toLowerCase(),
-      ) as WineCategory | undefined;
-      const unit_cost = Number.parseFloat(cols[5]?.trim());
-      const selling_price = Number.parseFloat(cols[6]?.trim());
-      const reorder_level =
-        cols[7] !== undefined && cols[7].trim() !== ''
-          ? Number.parseInt(cols[7].trim(), 10)
-          : 12;
-      const initial_stock =
-        cols[8] !== undefined && cols[8].trim() !== ''
-          ? Number.parseInt(cols[8].trim(), 10)
-          : 0;
-
-      if (!sku || !wine_name || !region) {
-        failed++;
-        errors.push({
-          row: rowNum,
-          sku,
-          error: 'sku, wine_name, and region are required',
-        });
-        continue;
-      }
-
+      const wineNameSanitized = this.sanitizeTextField(
+        String(row.wine_name ?? ''),
+      );
       if (
-        !Number.isInteger(vintage_year) ||
-        vintage_year < 1900 ||
-        vintage_year > 2100
+        !wineNameSanitized.value ||
+        wineNameSanitized.value.length < 2 ||
+        wineNameSanitized.value.length > 255
       ) {
-        failed++;
+        rejected++;
         errors.push({
           row: rowNum,
           sku,
-          error: `Invalid vintage_year: ${cols[2]}`,
+          error: 'Invalid or empty wine_name after sanitization',
         });
         continue;
       }
 
-      if (!matchedCategory) {
-        failed++;
-        errors.push({
-          row: rowNum,
-          sku,
-          error: `Invalid category "${rawCategory}". Must be one of: ${WINE_CATEGORIES.join(', ')}`,
-        });
-        continue;
-      }
-
+      const regionSanitized = this.sanitizeTextField(String(row.region ?? ''));
       if (
-        !Number.isFinite(unit_cost) ||
-        unit_cost < 0 ||
-        !Number.isFinite(selling_price) ||
-        selling_price < 0 ||
-        !Number.isInteger(reorder_level) ||
-        reorder_level < 0 ||
-        !Number.isInteger(initial_stock) ||
-        initial_stock < 0
+        !regionSanitized.value ||
+        regionSanitized.value.length < 1 ||
+        regionSanitized.value.length > 128
       ) {
-        failed++;
+        rejected++;
         errors.push({
           row: rowNum,
           sku,
-          error:
-            'unit_cost, selling_price, reorder_level, and initial_stock must be valid non-negative numbers',
+          error: 'Invalid or empty region after sanitization',
         });
         continue;
       }
 
-      try {
-        const outcome = await this.db.withTransaction(async (client) => {
-          const existing = await client.query(
-            'SELECT id FROM wines WHERE sku = $1',
-            [sku],
-          );
+      const category = this.normalizeCategory(String(row.category ?? ''));
+      if (!category) {
+        rejected++;
+        errors.push({
+          row: rowNum,
+          sku,
+          error: 'category must be one of Red, White, Sparkling, Rose',
+        });
+        continue;
+      }
 
-          if (existing.rows.length > 0) {
-            await client.query(
-              `
-              UPDATE wines
-              SET wine_name = $1,
-                  vintage_year = $2,
-                  region = $3,
-                  category = $4,
-                  unit_cost = $5,
-                  selling_price = $6,
-                  reorder_level = $7,
-                  is_active = TRUE,
-                  updated_at = NOW()
-              WHERE id = $8
-              `,
-              [
-                wine_name,
-                vintage_year,
-                region,
-                matchedCategory,
-                unit_cost,
-                selling_price,
-                reorder_level,
-                existing.rows[0].id,
-              ],
-            );
-            return 'updated';
-          }
+      const vintageYear = this.parseStrictInt(
+        row.vintage_year,
+        1900,
+        2100,
+        false,
+      );
+      if (vintageYear === null) {
+        rejected++;
+        errors.push({
+          row: rowNum,
+          sku,
+          error: 'vintage_year must be an integer between 1900 and 2100',
+        });
+        continue;
+      }
 
-          const inserted = await client.query(
-            `
-            INSERT INTO wines (
-              sku,
-              wine_name,
-              vintage_year,
-              region,
-              category,
-              unit_cost,
-              selling_price,
-              reorder_level,
-              current_stock
-            )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0)
-            RETURNING id
-            `,
+      const unitCost = this.parseStrictNumber(row.unit_cost, 0);
+      if (unitCost === null) {
+        rejected++;
+        errors.push({
+          row: rowNum,
+          sku,
+          error: 'unit_cost must be a finite number >= 0',
+        });
+        continue;
+      }
+
+      const sellingPrice = this.parseStrictNumber(row.selling_price, 0);
+      if (sellingPrice === null) {
+        rejected++;
+        errors.push({
+          row: rowNum,
+          sku,
+          error: 'selling_price must be a finite number >= 0',
+        });
+        continue;
+      }
+
+      const hasStockQty =
+        row.stock_qty !== undefined && String(row.stock_qty).trim() !== '';
+      const stockQty = hasStockQty
+        ? this.parseStrictInt(row.stock_qty, 0, 1_000_000_000, false)
+        : 0;
+      if (stockQty === null) {
+        rejected++;
+        errors.push({
+          row: rowNum,
+          sku,
+          error: 'stock_qty must be a non-negative integer',
+        });
+        continue;
+      }
+
+      const hasReorder =
+        row.reorder_level !== undefined &&
+        String(row.reorder_level).trim() !== '';
+      const reorderLevel = hasReorder
+        ? this.parseStrictInt(row.reorder_level, 0, 1_000_000_000, false)
+        : 10;
+      if (reorderLevel === null) {
+        rejected++;
+        errors.push({
+          row: rowNum,
+          sku,
+          error: 'reorder_level must be a non-negative integer',
+        });
+        continue;
+      }
+
+      const hasLeadTime =
+        row.lead_time_days !== undefined &&
+        String(row.lead_time_days).trim() !== '';
+      const leadTimeDays = hasLeadTime
+        ? this.parseStrictInt(row.lead_time_days, 1, 3650, false)
+        : 7;
+      if (leadTimeDays === null) {
+        rejected++;
+        errors.push({
+          row: rowNum,
+          sku,
+          error: 'lead_time_days must be an integer >= 1',
+        });
+        continue;
+      }
+
+      if (wineNameSanitized.wasSanitized) {
+        sanitizedCount++;
+      }
+      if (regionSanitized.wasSanitized) {
+        sanitizedCount++;
+      }
+
+      const outcome = await this.db.withTransaction(async (client) => {
+        const existing = await client.query<{ id: number }>(
+          `SELECT id FROM wines WHERE sku = $1 FOR UPDATE`,
+          [sku],
+        );
+
+        if (existing.rows.length > 0) {
+          await client.query(
+            `UPDATE wines
+             SET wine_name = $2,
+                 vintage_year = $3,
+                 region = $4,
+                 category = $5,
+                 unit_cost = $6,
+                 selling_price = $7,
+                 reorder_level = $8,
+                 lead_time_days = $9
+             WHERE sku = $1`,
             [
               sku,
-              wine_name,
-              vintage_year,
-              region,
-              matchedCategory,
-              unit_cost,
-              selling_price,
-              reorder_level,
+              wineNameSanitized.value,
+              vintageYear,
+              regionSanitized.value,
+              category,
+              unitCost,
+              sellingPrice,
+              reorderLevel,
+              leadTimeDays,
             ],
           );
-
-          if (initial_stock > 0) {
-            await client.query(
-              `
-              INSERT INTO stock_movements (
-                wine_id,
-                movement_type,
-                quantity_delta,
-                unit_cost_snapshot,
-                reference_type,
-                reference_id,
-                actor
-              )
-              VALUES ($1, 'INFLOW', $2, $3, 'MANUAL', $4, $5)
-              `,
-              [
-                inserted.rows[0].id,
-                initial_stock,
-                unit_cost,
-                `CSV-${sku}`,
-                actor,
-              ],
-            );
-          }
-
-          return 'imported';
-        });
-
-        if (outcome === 'imported') {
-          imported++;
-        } else {
-          updated++;
+          return 'updated' as const;
         }
-      } catch (err: any) {
-        failed++;
-        errors.push({
-          row: rowNum,
-          sku,
-          error: err?.message || 'Database error while upserting row',
-        });
+
+        await client.query(
+          `INSERT INTO wines (
+             sku, wine_name, vintage_year, region, category,
+             unit_cost, selling_price, stock_qty, reorder_level, lead_time_days
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [
+            sku,
+            wineNameSanitized.value,
+            vintageYear,
+            regionSanitized.value,
+            category,
+            unitCost,
+            sellingPrice,
+            stockQty,
+            reorderLevel,
+            leadTimeDays,
+          ],
+        );
+
+        if (stockQty > 0) {
+          await client.query(
+            `INSERT INTO stock_ledger_entries (
+               sku, voucher_type, voucher_no, qty_delta, qty_after,
+               unit_cost, valuation_rate_after
+             )
+             VALUES ($1, 'OPENING', $2, $3, $4, $5, $6)
+             ON CONFLICT (voucher_type, voucher_no, sku) DO NOTHING`,
+            [
+              sku,
+              `OPENING-${sku}`,
+              stockQty,
+              stockQty,
+              unitCost,
+              unitCost,
+            ],
+          );
+        }
+
+        return 'imported' as const;
+      });
+
+      if (outcome === 'imported') {
+        imported++;
+      } else {
+        updated++;
       }
     }
 
-    return { imported, updated, failed, errors };
+    return {
+      totalRows: records.length,
+      imported,
+      updated,
+      rejected,
+      sanitizedCount,
+      errors,
+    };
+  }
+
+  async getInventorySummary(): Promise<InventorySummaryReportDto> {
+    const res = await this.db.query<{
+      category: WineCategory;
+      sku_count: number;
+      total_units: number;
+      cost_valuation: string | number;
+      retail_valuation: string | number;
+      low_stock_count: number;
+    }>(
+      `SELECT category, sku_count, total_units, cost_valuation,
+              retail_valuation, low_stock_count
+       FROM v_inventory_master_summary
+       ORDER BY category ASC`,
+    );
+
+    const byCategory: InventoryCategorySummaryDto[] = res.rows.map((r) => ({
+      category: r.category,
+      skuCount: Number(r.sku_count),
+      totalUnits: Number(r.total_units),
+      costValuation: Number(r.cost_valuation),
+      retailValuation: Number(r.retail_valuation),
+      lowStockCount: Number(r.low_stock_count),
+    }));
+
+    const totalActiveSkus = byCategory.reduce((s, c) => s + c.skuCount, 0);
+    const totalUnits = byCategory.reduce((s, c) => s + c.totalUnits, 0);
+    const totalCostValuation = Number(
+      byCategory.reduce((s, c) => s + c.costValuation, 0).toFixed(2),
+    );
+    const totalRetailValuation = Number(
+      byCategory.reduce((s, c) => s + c.retailValuation, 0).toFixed(2),
+    );
+    const lowStockSkusCount = byCategory.reduce(
+      (s, c) => s + c.lowStockCount,
+      0,
+    );
+
+    return {
+      generatedAt: new Date().toISOString(),
+      totalActiveSkus,
+      totalUnits,
+      totalCostValuation,
+      totalRetailValuation,
+      lowStockSkusCount,
+      byCategory,
+    };
+  }
+
+  private sanitizeTextField(raw: string): { value: string; wasSanitized: boolean } {
+    const hasFormulaPrefix = FORMULA_PREFIX_REGEX.test(raw);
+    const hasEmbeddedNewline = /[\r\n]/.test(raw);
+    let cleaned = raw.replace(/[\r\n]+/g, ' ').trim();
+    if (hasFormulaPrefix || /^[=+\-@]/.test(cleaned)) {
+      cleaned = cleaned.replace(/^[=+\-@\t\r\s]+/, '').trim();
+    }
+    const wasSanitized = hasFormulaPrefix || hasEmbeddedNewline;
+    return { value: cleaned, wasSanitized };
+  }
+
+  private normalizeCategory(raw: string): WineCategory | null {
+    if (FORMULA_PREFIX_REGEX.test(raw)) {
+      return null;
+    }
+    const lower = raw.trim().toLowerCase();
+    if (lower === 'red') return 'Red';
+    if (lower === 'white') return 'White';
+    if (lower === 'sparkling') return 'Sparkling';
+    if (lower === 'rose') return 'Rose';
+    return null;
+  }
+
+  private parseStrictInt(
+    raw: unknown,
+    min: number,
+    max: number,
+    _allowEmpty: boolean,
+  ): number | null {
+    const str = String(raw ?? '');
+    if (FORMULA_PREFIX_REGEX.test(str)) {
+      return null;
+    }
+    const trimmed = str.trim();
+    if (!/^\d+$/.test(trimmed)) {
+      return null;
+    }
+    const num = Number(trimmed);
+    if (!Number.isSafeInteger(num) || num < min || num > max) {
+      return null;
+    }
+    return num;
+  }
+
+  private parseStrictNumber(raw: unknown, min: number): number | null {
+    const str = String(raw ?? '');
+    if (FORMULA_PREFIX_REGEX.test(str)) {
+      return null;
+    }
+    const trimmed = str.trim();
+    if (!/^\d+(\.\d+)?$/.test(trimmed)) {
+      return null;
+    }
+    const num = Number(trimmed);
+    if (!Number.isFinite(num) || num < min) {
+      return null;
+    }
+    return num;
   }
 }

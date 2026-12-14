@@ -1,7 +1,6 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: wine-inventory-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-wine_admin}
@@ -16,7 +15,203 @@ services:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wine_admin} -d ${POSTGRES_DB:-wine_inventory}"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 12
+      start_period: 5s
+
+  sidecar:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      PORT: "3000"
+      ERP_MODE: ${ERP_MODE:-local}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-wine_inventory}
+      POSTGRES_USER: ${POSTGRES_USER:-wine_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wine_secret_2026}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-wine_admin}:${POSTGRES_PASSWORD:-wine_secret_2026}@postgres:5432/${POSTGRES_DB:-wine_inventory}
+      API_KEY: ${API_KEY:-wine-demo-key-2026}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ERPNEXT_URL: ${ERPNEXT_URL:-http://erpnext-frontend:8080}
+      ERPNEXT_API_KEY: ${ERPNEXT_API_KEY:-}
+      ERPNEXT_API_SECRET: ${ERPNEXT_API_SECRET:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # ── Full ERPNext v15 Desk UI Stack (started simultaneously with Sidecar) ──
+  erpnext-db:
+    image: mariadb:10.6
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "--password=admin"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --skip-innodb-read-only-compressed
+    environment:
+      MYSQL_ROOT_PASSWORD: admin
+    volumes:
+      - erpnext-db-data:/var/lib/mysql
+
+  erpnext-redis-cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  erpnext-redis-queue:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - erpnext-redis-queue-data:/data
+
+  erpnext-configurator:
+    image: frappe/erpnext:v15
+    restart: "no"
+    depends_on:
+      erpnext-db:
+        condition: service_healthy
+      erpnext-redis-cache:
+        condition: service_started
+      erpnext-redis-queue:
+        condition: service_started
+    entrypoint: ["bash", "-c"]
+    command:
+      - >
+        ls -1 apps > sites/apps.txt;
+        bench set-config -g db_host erpnext-db;
+        bench set-config -gp db_port 3306;
+        bench set-config -g redis_cache "redis://erpnext-redis-cache:6379";
+        bench set-config -g redis_queue "redis://erpnext-redis-queue:6379";
+        bench set-config -g redis_socketio "redis://erpnext-redis-queue:6379";
+        bench set-config -gp socketio_port 9000;
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-create-site:
+    image: frappe/erpnext:v15
+    restart: "no"
+    depends_on:
+      erpnext-configurator:
+        condition: service_completed_successfully
+    entrypoint: ["bash", "-c"]
+    command:
+      - >
+        if [ -d "sites/frontend" ]; then
+          echo "Site frontend already exists, skipping creation.";
+        else
+          bench new-site --mariadb-user-host-login-scope='%' --admin-password=admin --db-root-username=root --db-root-password=admin --install-app erpnext --set-default frontend;
+        fi
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-backend:
+    image: frappe/erpnext:v15
+    restart: unless-stopped
+    depends_on:
+      erpnext-create-site:
+        condition: service_completed_successfully
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-websocket:
+    image: frappe/erpnext:v15
+    restart: unless-stopped
+    depends_on:
+      erpnext-create-site:
+        condition: service_completed_successfully
+    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-queue-short:
+    image: frappe/erpnext:v15
+    restart: unless-stopped
+    depends_on:
+      erpnext-create-site:
+        condition: service_completed_successfully
+    command: ["bench", "worker", "--queue", "short,default"]
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-scheduler:
+    image: frappe/erpnext:v15
+    restart: unless-stopped
+    depends_on:
+      erpnext-create-site:
+        condition: service_completed_successfully
+    command: ["bench", "schedule"]
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-frontend:
+    image: frappe/erpnext:v15
+    restart: unless-stopped
+    depends_on:
+      erpnext-backend:
+        condition: service_started
+      erpnext-websocket:
+        condition: service_started
+    command: ["nginx-entrypoint.sh"]
+    environment:
+      BACKEND: erpnext-backend:8000
+      FRAPPE_SITE_NAME_HEADER: frontend
+      SOCKETIO: erpnext-websocket:9000
+      UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: "off"
+      PROXY_READ_TIMEOUT: "120"
+      CLIENT_MAX_BODY_SIZE: 50m
+    ports:
+      - "${ERPNEXT_PORT:-8085}:8080"
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-ui-setup:
+    build: .
+    restart: "no"
+    depends_on:
+      erpnext-frontend:
+        condition: service_started
+      sidecar:
+        condition: service_healthy
+    environment:
+      ERPNEXT_URL: http://erpnext-frontend:8080
+      ERPNEXT_ADMIN_USER: ${ERPNEXT_ADMIN_USER:-Administrator}
+      ERPNEXT_ADMIN_PASSWORD: ${ERPNEXT_ADMIN_PASSWORD:-admin}
+      SIDECAR_PUBLIC_URL: http://localhost:${PORT:-3000}
+    command:
+      - sh
+      - -c
+      - >
+        echo "Waiting for ERPNext frontend...";
+        until node -e "fetch('http://erpnext-frontend:8080/api/method/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; do
+          sleep 3;
+        done;
+        node /app/erpnext/configure-desk-ui.mjs
 
 volumes:
-  pgdata:
+  pgdata: {}
+  erpnext-db-data: {}
+  erpnext-redis-queue-data: {}
+  erpnext-sites: {}
+  erpnext-logs: {}

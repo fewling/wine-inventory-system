@@ -1,6 +1,7 @@
-sku,wine_name,vintage_year,region,category,unit_cost,selling_price,reorder_level,initial_stock
-WINE-RED-101,Chateau Lynch-Bages Pauillac,2019,Bordeaux France,Red,98.00,168.00,12,24
-WINE-WHT-101,Kumeu River Estate Chardonnay,2022,Auckland New Zealand,White,26.50,48.00,15,30
-WINE-SPK-101,Billecart-Salmon Brut Rose,2020,Champagne France,Sparkling,64.00,115.00,10,18
-WINE-ROS-101,Domaines Ott Clos Mireille Rose,2023,Provence France,Rose,31.00,58.00,12,20
-WINE-RED-102,Tenuta San Guido Sassicaia,2020,Tuscany Italy,Red,215.00,360.00,8,12
+sku,wine_name,vintage_year,region,category,unit_cost,selling_price,stock_qty,reorder_level,lead_time_days
+WINE-CSV-001,Pauillac Grand Vin,2018,Bordeaux,Red,58.00,115.00,18,10,10
+WINE-CSV-002,Sancerre Les Monts Damnes,2022,Loire Valley,White,24.50,48.00,25,12,7
+WINE-CSV-003,Prosecco Superiore Valdobbiadene,2023,Veneto,Sparkling,14.00,29.00,36,15,5
+WINE-CSV-004,Tavel Rose Cru,2023,Rhone Valley,Rose,17.50,35.00,22,10,6
+WINE-CSV-005,Brunello di Montalcino Riserva,2017,Tuscany,Red,62.00,125.00,12,8,9
+WINE-CSV-006,Riesling Spatlese Mosel,2021,Mosel,White,21.00,42.00,30,10,7

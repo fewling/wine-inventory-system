@@ -1,0 +1,12 @@
+node_modules
+dist
+npm-debug.log
+.env
+.git
+.gitignore
+test
+sql
+sample-data
+docs
+README.md
+contracts

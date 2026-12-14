@@ -4,674 +4,621 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { PoolClient } from 'pg';
 import { DatabaseService } from '../database/database.service';
+import type { WineCategory } from '../items/dto/item.dto';
 import {
-  CreateCustomerDto,
-  CreateSalesOrderDto,
-  UpdatePaymentStatusDto,
-} from './sales.dto';
+  CreateSalesInvoiceDto,
+  DailySalesReportDto,
+  DailySalesTrendDto,
+  PaymentStatus,
+  QuerySalesInvoicesDto,
+  RevenueByCategoryDto,
+  SalesInvoiceDto,
+  SalesInvoiceItemDto,
+  TopSellingWineDto,
+  UpdateInvoiceStatusResultDto,
+} from './dto/sales.dto';
 
-export interface SalesReceiptLine {
-  wine_id: number;
-  sku: string;
-  wine_name: string;
-  vintage_year: number;
-  category: string;
-  quantity: number;
-  unit_selling_price: number;
-  line_total: number;
+interface InvoiceRow {
+  id: number;
+  invoice_number: string;
+  customer_id: string;
+  payment_status: PaymentStatus;
+  total_amount: string | number;
+  sold_at: Date | string;
+  refunded_at: Date | string | null;
+  created_by: string;
+  created_at: Date | string;
+  updated_at: Date | string;
 }
 
-export interface SalesReceipt {
-  receipt_number: string;
-  order_id: number;
-  order_number: string;
-  timestamp: string;
-  customer: {
-    id: number;
-    customer_code: string;
-    name: string;
-    email: string | null;
-    segment: string;
-  };
-  items: SalesReceiptLine[];
-  subtotal: number;
-  total: number;
-  payment_status: string;
-  payment_method: string;
-  created_by: string;
+interface InvoiceItemRow {
+  sales_invoice_id: number;
+  sku: string;
+  wine_name?: string;
+  qty: number;
+  selling_price: string | number;
+  unit_cost_at_sale: string | number;
+  line_total: string | number;
 }
 
 @Injectable()
 export class SalesService {
   constructor(private readonly db: DatabaseService) {}
 
-  async listCustomers() {
-    const res = await this.db.query(
-      `SELECT id, customer_code, name, email, segment, created_at
-       FROM customers
-       ORDER BY id ASC`,
-    );
-    return res.rows;
-  }
-
-  async createCustomer(dto: CreateCustomerDto) {
-    const code =
-      dto.customer_code?.trim() ||
-      `CUST-${Date.now().toString().slice(-6)}-${Math.floor(10 + Math.random() * 90)}`;
-    const segment = dto.segment || 'Retail';
-
-    try {
-      const res = await this.db.query(
-        `INSERT INTO customers (customer_code, name, email, segment)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id, customer_code, name, email, segment, created_at`,
-        [code, dto.name.trim(), dto.email?.trim() || null, segment],
-      );
-      return res.rows[0];
-    } catch (err: any) {
-      if (err?.code === '23505') {
-        throw new ConflictException(
-          `Customer with code '${code}' already exists`,
-        );
-      }
-      throw err;
-    }
-  }
-
-  async listOrders(limit = 50) {
-    const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
-    const res = await this.db.query(
-      `SELECT
-         so.id,
-         so.order_number,
-         so.receipt_number,
-         so.customer_id,
-         c.customer_code,
-         c.name AS customer_name,
-         c.segment AS customer_segment,
-         so.payment_status,
-         so.payment_method,
-         so.total_amount::float AS total_amount,
-         so.transaction_timestamp,
-         so.created_by,
-         so.created_at,
-         COALESCE(
-           json_agg(
-             json_build_object(
-               'id', soi.id,
-               'wine_id', soi.wine_id,
-               'sku', w.sku,
-               'wine_name', w.wine_name,
-               'category', w.category,
-               'quantity', soi.quantity,
-               'unit_selling_price', soi.unit_selling_price::float,
-               'line_total', soi.line_total::float
-             ) ORDER BY soi.id
-           ) FILTER (WHERE soi.id IS NOT NULL),
-           '[]'::json
-         ) AS items
-       FROM sales_orders so
-       JOIN customers c ON c.id = so.customer_id
-       LEFT JOIN sales_order_items soi ON soi.sales_order_id = so.id
-       LEFT JOIN wines w ON w.id = soi.wine_id
-       GROUP BY so.id, c.id
-       ORDER BY so.transaction_timestamp DESC, so.id DESC
-       LIMIT $1`,
-      [safeLimit],
-    );
-    return res.rows;
-  }
-
-  async getReceipt(orderId: number): Promise<SalesReceipt> {
-    const orderRes = await this.db.query(
-      `SELECT
-         so.id,
-         so.order_number,
-         so.receipt_number,
-         so.customer_id,
-         so.payment_status,
-         so.payment_method,
-         so.total_amount::float AS total_amount,
-         so.transaction_timestamp,
-         so.created_by,
-         c.customer_code,
-         c.name AS customer_name,
-         c.email AS customer_email,
-         c.segment AS customer_segment
-       FROM sales_orders so
-       JOIN customers c ON c.id = so.customer_id
-       WHERE so.id = $1`,
-      [orderId],
-    );
-
-    if (orderRes.rows.length === 0) {
-      throw new NotFoundException(`Sales order #${orderId} not found`);
-    }
-
-    const order = orderRes.rows[0];
-    const itemsRes = await this.db.query(
-      `SELECT
-         soi.wine_id,
-         w.sku,
-         w.wine_name,
-         w.vintage_year,
-         w.category,
-         soi.quantity,
-         soi.unit_selling_price::float AS unit_selling_price,
-         soi.line_total::float AS line_total
-       FROM sales_order_items soi
-       JOIN wines w ON w.id = soi.wine_id
-       WHERE soi.sales_order_id = $1
-       ORDER BY soi.id ASC`,
-      [orderId],
-    );
-
-    const items: SalesReceiptLine[] = itemsRes.rows.map((row) => ({
-      wine_id: Number(row.wine_id),
-      sku: row.sku,
-      wine_name: row.wine_name,
-      vintage_year: Number(row.vintage_year),
-      category: row.category,
-      quantity: Number(row.quantity),
-      unit_selling_price: Number(row.unit_selling_price),
-      line_total: Number(row.line_total),
-    }));
-
-    const subtotal = Number(
-      items.reduce((sum, item) => sum + item.line_total, 0).toFixed(2),
-    );
-
+  private mapInvoice(
+    row: InvoiceRow,
+    items: SalesInvoiceItemDto[],
+  ): SalesInvoiceDto {
     return {
-      receipt_number: order.receipt_number,
-      order_id: Number(order.id),
-      order_number: order.order_number,
-      timestamp: new Date(order.transaction_timestamp).toISOString(),
-      customer: {
-        id: Number(order.customer_id),
-        customer_code: order.customer_code,
-        name: order.customer_name,
-        email: order.customer_email || null,
-        segment: order.customer_segment,
-      },
+      id: Number(row.id),
+      invoiceNumber: row.invoice_number,
+      customerId: row.customer_id,
+      paymentStatus: row.payment_status,
+      totalAmount: Number(row.total_amount),
+      soldAt: new Date(row.sold_at).toISOString(),
+      refundedAt: row.refunded_at
+        ? new Date(row.refunded_at).toISOString()
+        : null,
+      createdBy: row.created_by,
       items,
-      subtotal,
-      total: Number(order.total_amount),
-      payment_status: order.payment_status,
-      payment_method: order.payment_method,
-      created_by: order.created_by,
+      createdAt: new Date(row.created_at).toISOString(),
+      updatedAt: new Date(row.updated_at).toISOString(),
     };
   }
 
-  async createOrder(dto: CreateSalesOrderDto, actor: string) {
-    if (!dto.items || dto.items.length === 0) {
-      throw new BadRequestException('Sales order must contain at least one item');
+  async listInvoices(
+    query?: QuerySalesInvoicesDto,
+  ): Promise<{ invoices: SalesInvoiceDto[]; total: number }> {
+    const conditions: string[] = [];
+    const params: any[] = [];
+
+    if (query?.paymentStatus) {
+      params.push(query.paymentStatus);
+      conditions.push(`si.payment_status = $${params.length}`);
+    }
+    if (query?.customerId && query.customerId.trim().length > 0) {
+      params.push(query.customerId.trim());
+      conditions.push(`si.customer_id = $${params.length}`);
     }
 
-    return this.db.withTransaction(async (client) => {
-      const custRes = await client.query(
-        `SELECT id, customer_code, name, email, segment
-         FROM customers
-         WHERE id = $1`,
-        [dto.customer_id],
-      );
-      if (custRes.rows.length === 0) {
-        throw new NotFoundException(`Customer #${dto.customer_id} not found`);
+    const whereClause =
+      conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const limit = Math.min(200, Math.max(1, Number(query?.limit ?? 50)));
+    const offset = Math.max(0, Number(query?.offset ?? 0));
+
+    const countRes = await this.db.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count FROM sales_invoices si ${whereClause}`,
+      params,
+    );
+    const total = Number(countRes.rows[0]?.count ?? 0);
+
+    const dataParams = [...params, limit, offset];
+    const invRes = await this.db.query<InvoiceRow>(
+      `SELECT si.id, si.invoice_number, si.customer_id, si.payment_status,
+              si.total_amount, si.sold_at, si.refunded_at, si.created_by,
+              si.created_at, si.updated_at
+       FROM sales_invoices si
+       ${whereClause}
+       ORDER BY si.sold_at DESC, si.id DESC
+       LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length}`,
+      dataParams,
+    );
+
+    if (invRes.rows.length === 0) {
+      return { invoices: [], total };
+    }
+
+    const invIds = invRes.rows.map((r) => r.id);
+    const itemsRes = await this.db.query<InvoiceItemRow>(
+      `SELECT sii.sales_invoice_id, sii.sku, w.wine_name, sii.qty,
+              sii.selling_price, sii.unit_cost_at_sale, sii.line_total
+       FROM sales_invoice_items sii
+       LEFT JOIN wines w ON w.sku = sii.sku
+       WHERE sii.sales_invoice_id = ANY($1)
+       ORDER BY sii.id ASC`,
+      [invIds],
+    );
+
+    const itemsByInv = new Map<number, SalesInvoiceItemDto[]>();
+    for (const row of itemsRes.rows) {
+      const list = itemsByInv.get(Number(row.sales_invoice_id)) ?? [];
+      list.push({
+        sku: row.sku,
+        ...(row.wine_name ? { wineName: row.wine_name } : {}),
+        qty: Number(row.qty),
+        sellingPrice: Number(row.selling_price),
+        unitCostAtSale: Number(row.unit_cost_at_sale),
+        lineTotal: Number(row.line_total),
+      });
+      itemsByInv.set(Number(row.sales_invoice_id), list);
+    }
+
+    return {
+      invoices: invRes.rows.map((row) =>
+        this.mapInvoice(row, itemsByInv.get(Number(row.id)) ?? []),
+      ),
+      total,
+    };
+  }
+
+  async getInvoice(id: number): Promise<SalesInvoiceDto> {
+    const invRes = await this.db.query<InvoiceRow>(
+      `SELECT id, invoice_number, customer_id, payment_status,
+              total_amount, sold_at, refunded_at, created_by,
+              created_at, updated_at
+       FROM sales_invoices
+       WHERE id = $1`,
+      [id],
+    );
+
+    if (invRes.rows.length === 0) {
+      throw new NotFoundException(`Sales invoice ID ${id} not found`);
+    }
+
+    const itemsRes = await this.db.query<InvoiceItemRow>(
+      `SELECT sii.sales_invoice_id, sii.sku, w.wine_name, sii.qty,
+              sii.selling_price, sii.unit_cost_at_sale, sii.line_total
+       FROM sales_invoice_items sii
+       LEFT JOIN wines w ON w.sku = sii.sku
+       WHERE sii.sales_invoice_id = $1
+       ORDER BY sii.id ASC`,
+      [id],
+    );
+
+    return this.mapInvoice(
+      invRes.rows[0],
+      itemsRes.rows.map((r) => ({
+        sku: r.sku,
+        ...(r.wine_name ? { wineName: r.wine_name } : {}),
+        qty: Number(r.qty),
+        sellingPrice: Number(r.selling_price),
+        unitCostAtSale: Number(r.unit_cost_at_sale),
+        lineTotal: Number(r.line_total),
+      })),
+    );
+  }
+
+  async createInvoice(
+    dto: CreateSalesInvoiceDto,
+    createdBy: string,
+  ): Promise<SalesInvoiceDto> {
+    if (!dto.items || dto.items.length === 0) {
+      throw new BadRequestException('Sales invoice must contain at least one item');
+    }
+
+    const seenSkus = new Set<string>();
+    for (const item of dto.items) {
+      if (seenSkus.has(item.sku)) {
+        throw new BadRequestException(`Duplicate SKU '${item.sku}' in invoice items`);
       }
-      const customer = custRes.rows[0];
+      seenSkus.add(item.sku);
+    }
 
-      // Resolve wine_id for every item (supporting sku or wine_id)
-      const resolvedIds: number[] = [];
-      for (const item of dto.items) {
-        if (item.wine_id) {
-          resolvedIds.push(item.wine_id);
-        } else if (item.sku) {
-          const skuRes = await client.query(
-            `SELECT id FROM wines WHERE sku = $1`,
-            [item.sku.trim()],
-          );
-          if (skuRes.rows.length === 0) {
-            throw new NotFoundException(`Wine with SKU '${item.sku}' not found`);
-          }
-          resolvedIds.push(Number(skuRes.rows[0].id));
-        } else {
-          throw new BadRequestException(
-            'Each sales item must specify either wine_id or sku',
-          );
-        }
-      }
+    const sortedItems = [...dto.items].sort((a, b) =>
+      a.sku.localeCompare(b.sku),
+    );
 
-      // Lock unique wines in deterministic ascending ID order to prevent deadlocks
-      const uniqueWineIds = Array.from(new Set(resolvedIds)).sort(
-        (a, b) => a - b,
-      );
-      const lockedWines = new Map<
-        number,
-        {
-          id: number;
-          sku: string;
-          wine_name: string;
-          vintage_year: number;
-          category: string;
-          unit_cost: number;
-          selling_price: number;
-          current_stock: number;
-        }
-      >();
-
-      for (const wineId of uniqueWineIds) {
-        const wineRes = await client.query(
-          `SELECT id, sku, wine_name, vintage_year, category,
-                  unit_cost::float AS unit_cost,
-                  selling_price::float AS selling_price,
-                  current_stock
-           FROM wines
-           WHERE id = $1
-           FOR UPDATE`,
-          [wineId],
-        );
-        if (wineRes.rows.length === 0) {
-          throw new NotFoundException(`Wine #${wineId} not found`);
-        }
-        const row = wineRes.rows[0];
-        lockedWines.set(wineId, {
-          id: Number(row.id),
-          sku: row.sku,
-          wine_name: row.wine_name,
-          vintage_year: Number(row.vintage_year),
-          category: row.category,
-          unit_cost: Number(row.unit_cost),
-          selling_price: Number(row.selling_price),
-          current_stock: Number(row.current_stock),
-        });
-      }
-
-      // Validate sufficient stock across all requested items (accounting for duplicate lines)
-      const remainingStock = new Map<number, number>();
-      for (const [id, wine] of lockedWines.entries()) {
-        remainingStock.set(id, wine.current_stock);
-      }
-
-      const preparedLines: Array<{
-        wine_id: number;
+    return this.db.withTransaction(async (client: PoolClient) => {
+      const skus = sortedItems.map((i) => i.sku);
+      const winesRes = await client.query<{
         sku: string;
         wine_name: string;
-        vintage_year: number;
-        category: string;
-        quantity: number;
-        unit_cost: number;
-        unit_selling_price: number;
-        line_total: number;
-      }> = [];
+        selling_price: string | number;
+        unit_cost: string | number;
+        stock_qty: number;
+        is_active: boolean;
+      }>(
+        `SELECT sku, wine_name, selling_price, unit_cost, stock_qty, is_active
+         FROM wines
+         WHERE sku = ANY($1)
+         ORDER BY sku ASC
+         FOR UPDATE`,
+        [skus],
+      );
 
-      let totalAmount = 0;
+      const wineMap = new Map(winesRes.rows.map((w) => [w.sku, w]));
 
-      for (let i = 0; i < dto.items.length; i++) {
-        const input = dto.items[i];
-        const wineId = resolvedIds[i];
-        const wine = lockedWines.get(wineId)!;
-        const available = remainingStock.get(wineId)!;
-
-        if (available < input.quantity) {
+      for (const item of sortedItems) {
+        const wine = wineMap.get(item.sku);
+        if (!wine) {
+          throw new NotFoundException(`Wine SKU '${item.sku}' not found`);
+        }
+        if (!wine.is_active) {
           throw new BadRequestException(
-            `Insufficient stock for SKU ${wine.sku} (${wine.wine_name}): available ${available}, requested ${input.quantity}`,
+            `Wine SKU '${item.sku}' is inactive and cannot be sold`,
           );
         }
+        const available = Number(wine.stock_qty);
+        if (available < item.qty) {
+          throw new ConflictException(
+            `Insufficient stock for SKU ${item.sku}: available=${available}, requested=${item.qty}`,
+          );
+        }
+      }
 
-        remainingStock.set(wineId, available - input.quantity);
+      const seqRes = await client.query<{ invoice_number: string }>(
+        `SELECT 'INV-' || EXTRACT(YEAR FROM CURRENT_DATE)::int || '-' || LPAD(nextval('inv_seq')::text, 4, '0') AS invoice_number`,
+      );
+      const invoiceNumber = seqRes.rows[0].invoice_number;
 
-        const unitPrice =
-          input.unit_selling_price !== undefined
-            ? Number(input.unit_selling_price)
-            : wine.selling_price;
-        const lineTotal = Number((unitPrice * input.quantity).toFixed(2));
-        totalAmount = Number((totalAmount + lineTotal).toFixed(2));
+      const resolvedItems: SalesInvoiceItemDto[] = [];
+      let totalAmount = 0;
 
-        preparedLines.push({
-          wine_id: wineId,
-          sku: wine.sku,
-          wine_name: wine.wine_name,
-          vintage_year: wine.vintage_year,
-          category: wine.category,
-          quantity: input.quantity,
-          unit_cost: wine.unit_cost,
-          unit_selling_price: unitPrice,
-          line_total: lineTotal,
+      for (const item of sortedItems) {
+        const wine = wineMap.get(item.sku)!;
+        const sellingPrice = Number(
+          (
+            item.sellingPrice !== undefined
+              ? item.sellingPrice
+              : Number(wine.selling_price)
+          ).toFixed(2),
+        );
+        const unitCostAtSale = Number(Number(wine.unit_cost).toFixed(4));
+        const lineTotal = Number((item.qty * sellingPrice).toFixed(2));
+        const remainingStockQty = Number(wine.stock_qty) - item.qty;
+        totalAmount += lineTotal;
+
+        resolvedItems.push({
+          sku: item.sku,
+          wineName: wine.wine_name,
+          qty: item.qty,
+          sellingPrice,
+          unitCostAtSale,
+          lineTotal,
+          remainingStockQty,
         });
       }
 
-      const now = dto.transaction_timestamp
-        ? new Date(dto.transaction_timestamp)
-        : new Date();
-      const dateStamp = now.toISOString().slice(0, 10).replace(/-/g, '');
-      const suffix = `${Date.now().toString().slice(-4)}${Math.floor(10 + Math.random() * 90)}`;
-      const orderNumber = `SO-${dateStamp}-${suffix}`;
-      const receiptNumber = `RCPT-${dateStamp}-${suffix}`;
+      totalAmount = Number(totalAmount.toFixed(2));
+      const paymentStatus: PaymentStatus = dto.paymentStatus ?? 'PAID';
 
-      const paymentStatus = dto.payment_status || 'PAID';
-      const paymentMethod = dto.payment_method?.trim() || 'CARD';
-
-      const orderRes = await client.query(
-        `INSERT INTO sales_orders (
-           order_number,
-           receipt_number,
-           customer_id,
-           payment_status,
-           payment_method,
-           total_amount,
-           transaction_timestamp,
-           created_by
+      const invRes = await client.query<InvoiceRow>(
+        `INSERT INTO sales_invoices (
+           invoice_number, customer_id, payment_status, total_amount,
+           sold_at, created_by
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         RETURNING
-           id,
-           order_number,
-           receipt_number,
-           customer_id,
-           payment_status,
-           payment_method,
-           total_amount::float AS total_amount,
-           transaction_timestamp,
-           created_by,
-           created_at`,
+         VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, NOW()), $6)
+         RETURNING id, invoice_number, customer_id, payment_status,
+                   total_amount, sold_at, refunded_at, created_by,
+                   created_at, updated_at`,
         [
-          orderNumber,
-          receiptNumber,
-          customer.id,
+          invoiceNumber,
+          dto.customerId.trim(),
           paymentStatus,
-          paymentMethod,
           totalAmount,
-          now.toISOString(),
-          actor,
+          dto.soldAt ?? null,
+          createdBy,
         ],
       );
-      const order = orderRes.rows[0];
+      const invRow = invRes.rows[0];
 
-      for (const line of preparedLines) {
+      for (const item of resolvedItems) {
         await client.query(
-          `INSERT INTO sales_order_items (
-             sales_order_id,
-             wine_id,
-             quantity,
-             unit_selling_price
-           )
-           VALUES ($1, $2, $3, $4)`,
-          [order.id, line.wine_id, line.quantity, line.unit_selling_price],
+          `UPDATE wines SET stock_qty = $2 WHERE sku = $1`,
+          [item.sku, item.remainingStockQty],
         );
 
-        // PG trigger trg_sync_wine_stock atomically deducts wines.current_stock
         await client.query(
-          `INSERT INTO stock_movements (
-             wine_id,
-             movement_type,
-             quantity_delta,
-             unit_cost_snapshot,
-             reference_type,
-             reference_id,
-             actor
+          `INSERT INTO sales_invoice_items (
+             sales_invoice_id, sku, qty, selling_price, unit_cost_at_sale, line_total
            )
-           VALUES ($1, 'OUTFLOW', $2, $3, 'SALE', $4, $5)`,
+           VALUES ($1, $2, $3, $4, $5, $6)`,
           [
-            line.wine_id,
-            -line.quantity,
-            line.unit_cost,
-            orderNumber,
-            actor,
+            invRow.id,
+            item.sku,
+            item.qty,
+            item.sellingPrice,
+            item.unitCostAtSale,
+            item.lineTotal,
+          ],
+        );
+
+        await client.query(
+          `INSERT INTO stock_ledger_entries (
+             sku, voucher_type, voucher_no, qty_delta, qty_after,
+             unit_cost, valuation_rate_after
+           )
+           VALUES ($1, 'POS_INVOICE', $2, $3, $4, $5, $6)`,
+          [
+            item.sku,
+            invoiceNumber,
+            -item.qty,
+            item.remainingStockQty,
+            item.unitCostAtSale,
+            item.unitCostAtSale,
           ],
         );
       }
 
-      const receipt: SalesReceipt = {
-        receipt_number: order.receipt_number,
-        order_id: Number(order.id),
-        order_number: order.order_number,
-        timestamp: new Date(order.transaction_timestamp).toISOString(),
-        customer: {
-          id: Number(customer.id),
-          customer_code: customer.customer_code,
-          name: customer.name,
-          email: customer.email || null,
-          segment: customer.segment,
-        },
-        items: preparedLines.map((l) => ({
-          wine_id: l.wine_id,
-          sku: l.sku,
-          wine_name: l.wine_name,
-          vintage_year: l.vintage_year,
-          category: l.category,
-          quantity: l.quantity,
-          unit_selling_price: l.unit_selling_price,
-          line_total: l.line_total,
-        })),
-        subtotal: totalAmount,
-        total: Number(order.total_amount),
-        payment_status: order.payment_status,
-        payment_method: order.payment_method,
-        created_by: order.created_by,
-      };
-
-      return { order, receipt };
+      return this.mapInvoice(invRow, resolvedItems);
     });
   }
 
-  async updatePaymentStatus(
-    orderId: number,
-    dto: UpdatePaymentStatusDto,
-    actor: string,
-  ) {
-    return this.db.withTransaction(async (client) => {
-      const orderRes = await client.query(
-        `SELECT
-           id,
-           order_number,
-           receipt_number,
-           customer_id,
-           payment_status,
-           payment_method,
-           total_amount::float AS total_amount,
-           transaction_timestamp,
-           created_by,
-           created_at
-         FROM sales_orders
+  async updateInvoiceStatus(
+    id: number,
+    targetStatus: PaymentStatus,
+  ): Promise<UpdateInvoiceStatusResultDto> {
+    return this.db.withTransaction(async (client: PoolClient) => {
+      const invRes = await client.query<InvoiceRow>(
+        `SELECT id, invoice_number, customer_id, payment_status,
+                total_amount, sold_at, refunded_at, created_by,
+                created_at, updated_at
+         FROM sales_invoices
          WHERE id = $1
          FOR UPDATE`,
-        [orderId],
+        [id],
       );
 
-      if (orderRes.rows.length === 0) {
-        throw new NotFoundException(`Sales order #${orderId} not found`);
+      if (invRes.rows.length === 0) {
+        throw new NotFoundException(`Sales invoice ID ${id} not found`);
       }
 
-      const currentOrder = orderRes.rows[0];
-      const prevStatus: string = currentOrder.payment_status;
-      const nextStatus: string = dto.payment_status;
+      const invoice = invRes.rows[0];
 
-      if (prevStatus === 'REFUNDED' && nextStatus !== 'REFUNDED') {
-        throw new BadRequestException(
-          `Order ${currentOrder.order_number} is already REFUNDED and cannot transition back to ${nextStatus}`,
-        );
-      }
+      const itemsRes = await client.query<InvoiceItemRow>(
+        `SELECT sii.sales_invoice_id, sii.sku, w.wine_name, sii.qty,
+                sii.selling_price, sii.unit_cost_at_sale, sii.line_total
+         FROM sales_invoice_items sii
+         LEFT JOIN wines w ON w.sku = sii.sku
+         WHERE sii.sales_invoice_id = $1
+         ORDER BY sii.sku ASC
+         FOR UPDATE OF sii`,
+        [id],
+      );
 
-      if (prevStatus === nextStatus) {
+      const mappedItems: SalesInvoiceItemDto[] = itemsRes.rows.map((r) => ({
+        sku: r.sku,
+        ...(r.wine_name ? { wineName: r.wine_name } : {}),
+        qty: Number(r.qty),
+        sellingPrice: Number(r.selling_price),
+        unitCostAtSale: Number(r.unit_cost_at_sale),
+        lineTotal: Number(r.line_total),
+      }));
+
+      const currentStatus = invoice.payment_status;
+
+      if (currentStatus === 'REFUNDED' && targetStatus === 'REFUNDED') {
         return {
-          order: currentOrder,
-          restored_units: 0,
-          idempotent: true,
+          ...this.mapInvoice(invoice, mappedItems),
+          stockRestored: false,
+          idempotentReplay: true,
         };
       }
 
-      const updatedRes = await client.query(
-        `UPDATE sales_orders
-         SET payment_status = $1
-         WHERE id = $2
-         RETURNING
-           id,
-           order_number,
-           receipt_number,
-           customer_id,
-           payment_status,
-           payment_method,
-           total_amount::float AS total_amount,
-           transaction_timestamp,
-           created_by,
-           created_at`,
-        [nextStatus, orderId],
-      );
+      if (
+        currentStatus === 'REFUNDED' ||
+        (currentStatus === 'PAID' && targetStatus === 'PENDING')
+      ) {
+        throw new ConflictException(
+          `Invalid payment status transition from ${currentStatus} to ${targetStatus}`,
+        );
+      }
 
-      let restoredUnits = 0;
+      if (targetStatus === 'PAID') {
+        if (currentStatus === 'PAID') {
+          return {
+            ...this.mapInvoice(invoice, mappedItems),
+            stockRestored: false,
+            idempotentReplay: true,
+          };
+        }
 
-      if (nextStatus === 'REFUNDED') {
-        const itemsRes = await client.query(
-          `SELECT soi.wine_id, soi.quantity, w.unit_cost::float AS unit_cost
-           FROM sales_order_items soi
-           JOIN wines w ON w.id = soi.wine_id
-           WHERE soi.sales_order_id = $1
-           ORDER BY soi.id ASC`,
-          [orderId],
+        const updatedRes = await client.query<InvoiceRow>(
+          `UPDATE sales_invoices
+           SET payment_status = 'PAID'
+           WHERE id = $1
+           RETURNING id, invoice_number, customer_id, payment_status,
+                     total_amount, sold_at, refunded_at, created_by,
+                     created_at, updated_at`,
+          [id],
         );
 
-        for (const item of itemsRes.rows) {
-          const qty = Number(item.quantity);
+        return {
+          ...this.mapInvoice(updatedRes.rows[0], mappedItems),
+          stockRestored: false,
+          idempotentReplay: false,
+        };
+      }
+
+      if (targetStatus === 'PENDING') {
+        return {
+          ...this.mapInvoice(invoice, mappedItems),
+          stockRestored: false,
+          idempotentReplay: true,
+        };
+      }
+
+      // Transition PENDING | PAID -> REFUNDED
+      const updatedRes = await client.query<InvoiceRow>(
+        `UPDATE sales_invoices
+         SET payment_status = 'REFUNDED',
+             refunded_at = NOW()
+         WHERE id = $1
+         RETURNING id, invoice_number, customer_id, payment_status,
+                   total_amount, sold_at, refunded_at, created_by,
+                   created_at, updated_at`,
+        [id],
+      );
+
+      const qtyBySku = new Map<string, number>();
+      for (const item of mappedItems) {
+        qtyBySku.set(item.sku, (qtyBySku.get(item.sku) ?? 0) + item.qty);
+      }
+
+      const sortedSkus = Array.from(qtyBySku.keys()).sort((a, b) =>
+        a.localeCompare(b),
+      );
+
+      if (sortedSkus.length > 0) {
+        const winesRes = await client.query<{
+          sku: string;
+          stock_qty: number;
+          unit_cost: string | number;
+        }>(
+          `SELECT sku, stock_qty, unit_cost
+           FROM wines
+           WHERE sku = ANY($1)
+           ORDER BY sku ASC
+           FOR UPDATE`,
+          [sortedSkus],
+        );
+
+        const wineMap = new Map(winesRes.rows.map((w) => [w.sku, w]));
+
+        for (const sku of sortedSkus) {
+          const wine = wineMap.get(sku);
+          if (!wine) continue;
+          const restoreQty = qtyBySku.get(sku) ?? 0;
+          const newStockQty = Number(wine.stock_qty) + restoreQty;
+          const unitCost = Number(wine.unit_cost);
+
+          await client.query(`UPDATE wines SET stock_qty = $2 WHERE sku = $1`, [
+            sku,
+            newStockQty,
+          ]);
+
           await client.query(
-            `INSERT INTO stock_movements (
-               wine_id,
-               movement_type,
-               quantity_delta,
-               unit_cost_snapshot,
-               reference_type,
-               reference_id,
-               actor
+            `INSERT INTO stock_ledger_entries (
+               sku, voucher_type, voucher_no, qty_delta, qty_after,
+               unit_cost, valuation_rate_after
              )
-             VALUES ($1, 'RETURN', $2, $3, 'REFUND', $4, $5)`,
+             VALUES ($1, 'POS_REFUND', $2, $3, $4, $5, $6)
+             ON CONFLICT (voucher_type, voucher_no, sku) DO NOTHING`,
             [
-              item.wine_id,
-              qty,
-              item.unit_cost,
-              currentOrder.order_number,
-              actor,
+              sku,
+              invoice.invoice_number,
+              restoreQty,
+              newStockQty,
+              unitCost,
+              unitCost,
             ],
           );
-          restoredUnits += qty;
         }
       }
 
       return {
-        order: updatedRes.rows[0],
-        restored_units: restoredUnits,
-        idempotent: false,
+        ...this.mapInvoice(updatedRes.rows[0], mappedItems),
+        stockRestored: true,
+        idempotentReplay: false,
       };
     });
   }
 
-  async getDailyOutflowReport(days = 30) {
-    const safeDays = Math.min(Math.max(Number(days) || 30, 1), 365);
+  async getDailySalesReport(days = 30): Promise<DailySalesReportDto> {
+    const periodDays = Math.min(365, Math.max(1, Math.trunc(days || 30)));
 
-    const [dailyRes, categoryRes, topWinesRes, totalsRes] = await Promise.all([
-      this.db.query(
-        `SELECT
-           TO_CHAR(DATE(so.transaction_timestamp), 'YYYY-MM-DD') AS date,
-           w.category,
-           SUM(soi.quantity)::int AS units_sold,
-           ROUND(SUM(soi.line_total)::numeric, 2)::float AS revenue,
-           COUNT(DISTINCT so.id)::int AS order_count
-         FROM sales_order_items soi
-         JOIN sales_orders so ON so.id = soi.sales_order_id
-         JOIN wines w ON w.id = soi.wine_id
-         WHERE so.payment_status <> 'REFUNDED'
-           AND so.transaction_timestamp >= NOW() - ($1::int * INTERVAL '1 day')
-         GROUP BY DATE(so.transaction_timestamp), w.category
-         ORDER BY DATE(so.transaction_timestamp) ASC, w.category ASC`,
-        [safeDays],
-      ),
-      this.db.query(
-        `SELECT
-           w.category,
-           SUM(soi.quantity)::int AS units_sold,
-           ROUND(SUM(soi.line_total)::numeric, 2)::float AS revenue,
-           COUNT(DISTINCT so.id)::int AS order_count
-         FROM sales_order_items soi
-         JOIN sales_orders so ON so.id = soi.sales_order_id
-         JOIN wines w ON w.id = soi.wine_id
-         WHERE so.payment_status <> 'REFUNDED'
-           AND so.transaction_timestamp >= NOW() - ($1::int * INTERVAL '1 day')
-         GROUP BY w.category
-         ORDER BY revenue DESC`,
-        [safeDays],
-      ),
-      this.db.query(
-        `SELECT
-           w.id AS wine_id,
-           w.sku,
-           w.wine_name,
-           w.vintage_year,
-           w.category,
-           w.current_stock,
-           SUM(soi.quantity)::int AS units_sold,
-           ROUND(SUM(soi.line_total)::numeric, 2)::float AS revenue,
-           COUNT(DISTINCT so.id)::int AS order_count
-         FROM sales_order_items soi
-         JOIN sales_orders so ON so.id = soi.sales_order_id
-         JOIN wines w ON w.id = soi.wine_id
-         WHERE so.payment_status <> 'REFUNDED'
-           AND so.transaction_timestamp >= NOW() - ($1::int * INTERVAL '1 day')
-         GROUP BY w.id
-         ORDER BY units_sold DESC, revenue DESC
-         LIMIT 10`,
-        [safeDays],
-      ),
-      this.db.query(
-        `SELECT
-           COUNT(DISTINCT so.id)::int AS total_orders,
-           COALESCE(SUM(soi.quantity), 0)::int AS total_units_sold,
-           COALESCE(ROUND(SUM(soi.line_total)::numeric, 2), 0)::float AS total_revenue
-         FROM sales_orders so
-         LEFT JOIN sales_order_items soi ON soi.sales_order_id = so.id
-         WHERE so.payment_status <> 'REFUNDED'
-           AND so.transaction_timestamp >= NOW() - ($1::int * INTERVAL '1 day')`,
-        [safeDays],
-      ),
-    ]);
+    const res = await this.db.query<{
+      sale_date: Date | string;
+      sku: string;
+      wine_name: string;
+      category: WineCategory;
+      units_sold: number;
+      revenue: string | number;
+      cogs: string | number;
+      gross_margin: string | number;
+    }>(
+      `SELECT sale_date, sku, wine_name, category,
+              units_sold, revenue, cogs, gross_margin
+       FROM v_daily_sales_outflow
+       WHERE sale_date >= (CURRENT_DATE - ($1::int * INTERVAL '1 day'))::date
+       ORDER BY sale_date ASC, sku ASC`,
+      [periodDays],
+    );
 
-    const totalsRow = totalsRes.rows[0] || {
-      total_orders: 0,
-      total_units_sold: 0,
-      total_revenue: 0,
-    };
-    const totalRevenue = Number(totalsRow.total_revenue) || 0;
-    const totalUnits = Number(totalsRow.total_units_sold) || 0;
-    const totalOrders = Number(totalsRow.total_orders) || 0;
+    const trendMap = new Map<string, DailySalesTrendDto>();
+    const wineMap = new Map<string, TopSellingWineDto>();
+    const categoryMap = new Map<
+      WineCategory,
+      { category: WineCategory; unitsSold: number; revenue: number }
+    >();
 
-    const categoryContribution = categoryRes.rows.map((row) => {
-      const revenue = Number(row.revenue) || 0;
-      const units = Number(row.units_sold) || 0;
-      return {
-        category: row.category,
-        units_sold: units,
-        revenue,
-        order_count: Number(row.order_count) || 0,
-        revenue_share_pct:
-          totalRevenue > 0
-            ? Number(((revenue / totalRevenue) * 100).toFixed(1))
-            : 0,
-        units_share_pct:
-          totalUnits > 0
-            ? Number(((units / totalUnits) * 100).toFixed(1))
-            : 0,
+    let totalUnitsSold = 0;
+    let totalRevenue = 0;
+    let totalCogs = 0;
+    let grossMargin = 0;
+
+    for (const row of res.rows) {
+      const saleDate =
+        row.sale_date instanceof Date
+          ? row.sale_date.toISOString().slice(0, 10)
+          : String(row.sale_date).slice(0, 10);
+      const units = Number(row.units_sold);
+      const rev = Number(row.revenue);
+      const cogs = Number(row.cogs);
+      const margin = Number(row.gross_margin);
+
+      totalUnitsSold += units;
+      totalRevenue += rev;
+      totalCogs += cogs;
+      grossMargin += margin;
+
+      const dayEntry = trendMap.get(saleDate) ?? {
+        saleDate,
+        unitsSold: 0,
+        revenue: 0,
       };
-    });
+      dayEntry.unitsSold += units;
+      dayEntry.revenue = Number((dayEntry.revenue + rev).toFixed(2));
+      trendMap.set(saleDate, dayEntry);
+
+      const wineEntry = wineMap.get(row.sku) ?? {
+        sku: row.sku,
+        wineName: row.wine_name,
+        category: row.category,
+        unitsSold: 0,
+        revenue: 0,
+      };
+      wineEntry.unitsSold += units;
+      wineEntry.revenue = Number((wineEntry.revenue + rev).toFixed(2));
+      wineMap.set(row.sku, wineEntry);
+
+      const catEntry = categoryMap.get(row.category) ?? {
+        category: row.category,
+        unitsSold: 0,
+        revenue: 0,
+      };
+      catEntry.unitsSold += units;
+      catEntry.revenue = Number((catEntry.revenue + rev).toFixed(2));
+      categoryMap.set(row.category, catEntry);
+    }
+
+    const roundedTotalRevenue = Number(totalRevenue.toFixed(2));
+    const roundedTotalCogs = Number(totalCogs.toFixed(2));
+    const roundedGrossMargin = Number(grossMargin.toFixed(2));
+
+    const dailyTrend = Array.from(trendMap.values()).sort((a, b) =>
+      a.saleDate.localeCompare(b.saleDate),
+    );
+    const topSellingWines = Array.from(wineMap.values())
+      .sort((a, b) => b.revenue - a.revenue || b.unitsSold - a.unitsSold)
+      .slice(0, 10);
+
+    const revenueByCategory: RevenueByCategoryDto[] = Array.from(
+      categoryMap.values(),
+    )
+      .map((c) => ({
+        category: c.category,
+        unitsSold: c.unitsSold,
+        revenue: c.revenue,
+        revenueSharePct:
+          roundedTotalRevenue > 0
+            ? Number(((c.revenue / roundedTotalRevenue) * 100).toFixed(2))
+            : 0,
+      }))
+      .sort((a, b) => b.revenue - a.revenue);
 
     return {
-      days: safeDays,
-      dailyByCategory: dailyRes.rows,
-      categoryContribution,
-      topSellingWines: topWinesRes.rows,
-      totals: {
-        total_orders: totalOrders,
-        total_units_sold: totalUnits,
-        total_revenue: totalRevenue,
-        avg_order_value:
-          totalOrders > 0 ? Number((totalRevenue / totalOrders).toFixed(2)) : 0,
-      },
+      generatedAt: new Date().toISOString(),
+      periodDays,
+      totalUnitsSold,
+      totalRevenue: roundedTotalRevenue,
+      totalCogs: roundedTotalCogs,
+      grossMargin: roundedGrossMargin,
+      dailyTrend,
+      topSellingWines,
+      revenueByCategory,
     };
   }
 }
