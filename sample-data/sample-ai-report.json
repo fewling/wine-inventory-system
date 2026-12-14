@@ -1,0 +1,204 @@
+{
+  "run_id": 1,
+  "generated_at": "2026-12-14T03:00:00.000Z",
+  "provider": "deterministic",
+  "summaryNarrative": "AI Inventory Intelligence analyzed 90 days of stock movements across 16 active wine SKUs over a 30-day forecast horizon. Critical restocking is required for WINE-SPK-003 (Dom Perignon Vintage Brut, 0 bottles on hand — censored demand warning) and WINE-SPK-001 (Veuve Clicquot Yellow Label Brut) under the 1.35x Sparkling multiplier. Z-score anomaly detection flagged two abnormal daily spikes on WINE-RED-002 (z = 4.62) and WINE-SPK-001 (z = 3.84). Three slow-moving SKUs tie up $18,680.00 in working capital. Recommended Draft POs are grouped by preferred supplier for human Buyer approval.",
+  "horizonDays": 30,
+  "seasonalMultipliers": {
+    "Red": 1.15,
+    "White": 1.00,
+    "Sparkling": 1.35,
+    "Rose": 0.90
+  },
+  "kpis": {
+    "activeSkus": 16,
+    "criticalCount": 3,
+    "highRiskCount": 2,
+    "censoredDemandCount": 1,
+    "slowMoverCount": 3,
+    "slowMoverTiedUpCapital": 18680.00,
+    "anomalyCount": 2,
+    "totalRecommendedReorderUnits": 145,
+    "totalRecommendedReorderCost": 13442.00
+  },
+  "restockingAlerts": [
+    {
+      "wine_id": 13,
+      "sku": "WINE-SPK-003",
+      "wine_name": "Dom Perignon Vintage Brut",
+      "vintage_year": 2013,
+      "region": "Champagne, France",
+      "category": "Sparkling",
+      "current_stock": 0,
+      "reorder_level": 10,
+      "lead_time_days": 10,
+      "unit_cost": 175.00,
+      "selling_price": 295.00,
+      "preferred_supplier_id": 1,
+      "preferred_supplier_name": "Bordeaux Grand Cru Imports",
+      "totalSold90d": 24,
+      "avgDailySales90d": 0.2667,
+      "categoryMultiplier": 1.35,
+      "forecastedDemand": 11,
+      "daysOfCover": 0,
+      "censoredDemandWarning": true,
+      "stockoutRisk": "CRITICAL",
+      "recommendedReorderQty": 20,
+      "estimatedReorderCost": 3500.00
+    },
+    {
+      "wine_id": 11,
+      "sku": "WINE-SPK-001",
+      "wine_name": "Veuve Clicquot Yellow Label Brut",
+      "vintage_year": 2021,
+      "region": "Champagne, France",
+      "category": "Sparkling",
+      "current_stock": 9,
+      "reorder_level": 25,
+      "lead_time_days": 10,
+      "unit_cost": 42.00,
+      "selling_price": 78.00,
+      "preferred_supplier_id": 1,
+      "preferred_supplier_name": "Bordeaux Grand Cru Imports",
+      "totalSold90d": 141,
+      "avgDailySales90d": 1.5667,
+      "categoryMultiplier": 1.35,
+      "forecastedDemand": 64,
+      "daysOfCover": 6,
+      "censoredDemandWarning": false,
+      "stockoutRisk": "CRITICAL",
+      "recommendedReorderQty": 71,
+      "estimatedReorderCost": 2982.00
+    },
+    {
+      "wine_id": 6,
+      "sku": "WINE-WHT-001",
+      "wine_name": "Cloudy Bay Sauvignon Blanc",
+      "vintage_year": 2023,
+      "region": "Marlborough, New Zealand",
+      "category": "White",
+      "current_stock": 14,
+      "reorder_level": 24,
+      "lead_time_days": 5,
+      "unit_cost": 21.00,
+      "selling_price": 42.00,
+      "preferred_supplier_id": 4,
+      "preferred_supplier_name": "Marlborough Estate Distributors",
+      "totalSold90d": 129,
+      "avgDailySales90d": 1.4333,
+      "categoryMultiplier": 1.00,
+      "forecastedDemand": 43,
+      "daysOfCover": 10,
+      "censoredDemandWarning": false,
+      "stockoutRisk": "HIGH",
+      "recommendedReorderQty": 37,
+      "estimatedReorderCost": 777.00
+    }
+  ],
+  "slowMovers": [
+    {
+      "wine_id": 5,
+      "sku": "WINE-RED-005",
+      "wine_name": "Barolo Riserva Monfortino (Slow)",
+      "category": "Red",
+      "current_stock": 53,
+      "totalSold90d": 1,
+      "unit_cost": 290.00,
+      "tiedUpCapital": 15370.00,
+      "recommendation": "Low velocity — feature in staff picks or VIP bundle to free tied-up capital."
+    },
+    {
+      "wine_id": 10,
+      "sku": "WINE-WHT-005",
+      "wine_name": "Alsace Gewurztraminer Grand Cru (Slow)",
+      "category": "White",
+      "current_stock": 53,
+      "totalSold90d": 1,
+      "unit_cost": 38.00,
+      "tiedUpCapital": 2014.00,
+      "recommendation": "Low velocity — feature in staff picks or VIP bundle to free tied-up capital."
+    },
+    {
+      "wine_id": 16,
+      "sku": "WINE-ROS-003",
+      "wine_name": "Tavel Dry Rose Reserve (Slow)",
+      "category": "Rose",
+      "current_stock": 54,
+      "totalSold90d": 0,
+      "unit_cost": 24.00,
+      "tiedUpCapital": 1296.00,
+      "recommendation": "Zero sales in 90d — consider tasting promotion, bundle pricing, or wholesale clearance."
+    }
+  ],
+  "anomalies": [
+    {
+      "wine_id": 2,
+      "sku": "WINE-RED-002",
+      "wine_name": "Penfolds Grange Shiraz",
+      "category": "Red",
+      "date": "2026-12-12",
+      "quantity": 14,
+      "dailyMean90d": 0.34,
+      "dailyStdDev90d": 2.95,
+      "zScore": 4.62
+    },
+    {
+      "wine_id": 11,
+      "sku": "WINE-SPK-001",
+      "wine_name": "Veuve Clicquot Yellow Label Brut",
+      "category": "Sparkling",
+      "date": "2026-12-13",
+      "quantity": 12,
+      "dailyMean90d": 1.57,
+      "dailyStdDev90d": 2.72,
+      "zScore": 3.84
+    }
+  ],
+  "reorderRecommendations": [
+    {
+      "supplier_id": 1,
+      "supplier_name": "Bordeaux Grand Cru Imports",
+      "item_count": 2,
+      "total_units": 91,
+      "estimated_total_cost": 6482.00,
+      "items": [
+        {
+          "wine_id": 13,
+          "sku": "WINE-SPK-003",
+          "wine_name": "Dom Perignon Vintage Brut",
+          "stockoutRisk": "CRITICAL",
+          "current_stock": 0,
+          "quantity_ordered": 20,
+          "unit_purchase_cost": 175.00
+        },
+        {
+          "wine_id": 11,
+          "sku": "WINE-SPK-001",
+          "wine_name": "Veuve Clicquot Yellow Label Brut",
+          "stockoutRisk": "CRITICAL",
+          "current_stock": 9,
+          "quantity_ordered": 71,
+          "unit_purchase_cost": 42.00
+        }
+      ]
+    },
+    {
+      "supplier_id": 4,
+      "supplier_name": "Marlborough Estate Distributors",
+      "item_count": 1,
+      "total_units": 37,
+      "estimated_total_cost": 777.00,
+      "items": [
+        {
+          "wine_id": 6,
+          "sku": "WINE-WHT-001",
+          "wine_name": "Cloudy Bay Sauvignon Blanc",
+          "stockoutRisk": "HIGH",
+          "current_stock": 14,
+          "quantity_ordered": 37,
+          "unit_purchase_cost": 21.00
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+sku,wine_name,vintage_year,region,category,unit_cost,selling_price,reorder_level,initial_stock
+WINE-RED-101,Chateau Lynch-Bages Pauillac,2019,Bordeaux France,Red,98.00,168.00,12,24
+WINE-WHT-101,Kumeu River Estate Chardonnay,2022,Auckland New Zealand,White,26.50,48.00,15,30
+WINE-SPK-101,Billecart-Salmon Brut Rose,2020,Champagne France,Sparkling,64.00,115.00,10,18
+WINE-ROS-101,Domaines Ott Clos Mireille Rose,2023,Provence France,Rose,31.00,58.00,12,20
+WINE-RED-102,Tenuta San Guido Sassicaia,2020,Tuscany Italy,Red,215.00,360.00,8,12
