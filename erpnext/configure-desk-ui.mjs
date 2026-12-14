@@ -335,6 +335,7 @@ export async function configureDeskUi({
   apiSecret = process.env.ERPNEXT_API_SECRET || '',
   adminUser = process.env.ERPNEXT_ADMIN_USER || 'Administrator',
   adminPassword = process.env.ERPNEXT_ADMIN_PASSWORD || 'admin',
+  sidecarUrl = process.env.SIDECAR_PUBLIC_URL || 'http://localhost:3000',
   seedMasterData = true,
   fetchImpl = fetch,
 } = {}) {
@@ -346,7 +347,9 @@ export async function configureDeskUi({
   const configPath = path.join(__dirname, 'desk_ui_config.json');
   const propertySettersPath = path.join(__dirname, 'property_setters.json');
 
-  const config = JSON.parse(await readFile(configPath, 'utf8'));
+  const cleanSidecarUrl = sidecarUrl.replace(/\/+$/, '');
+  const rawConfigText = (await readFile(configPath, 'utf8')).replaceAll('__SIDECAR_URL__', cleanSidecarUrl);
+  const config = JSON.parse(rawConfigText);
   const propertySetters = JSON.parse(await readFile(propertySettersPath, 'utf8'));
 
   // 1. Auto-complete Setup Wizard if fresh ERPNext site
@@ -370,9 +373,19 @@ export async function configureDeskUi({
     propertySettersApplied++;
   }
 
-  // 4. Upsert Custom HTML Block ("VintnerOS Cellar Hub")
+  // 4. Upsert Custom HTML Blocks ("VintnerOS Cellar Hub" & "VintnerOS AI Intelligence")
   const block = config.customHtmlBlock;
   await upsertDoc(baseUrl, headers, 'Custom HTML Block', block.name, block, fetchImpl);
+  if (config.aiHtmlBlock) {
+    await upsertDoc(
+      baseUrl,
+      headers,
+      'Custom HTML Block',
+      config.aiHtmlBlock.name,
+      config.aiHtmlBlock,
+      fetchImpl,
+    );
+  }
 
   // 5. Upsert live KPI Number Cards
   for (const nc of config.numberCards) {
