@@ -196,6 +196,30 @@ services:
       - erpnext-sites:/home/frappe/frappe-bench/sites
       - erpnext-logs:/home/frappe/frappe-bench/logs
 
+  erpnext-ui-setup:
+    profiles: ["erpnext"]
+    build: .
+    restart: "no"
+    depends_on:
+      erpnext-frontend:
+        condition: service_started
+      sidecar:
+        condition: service_healthy
+    environment:
+      ERPNEXT_URL: http://erpnext-frontend:8080
+      ERPNEXT_ADMIN_USER: ${ERPNEXT_ADMIN_USER:-Administrator}
+      ERPNEXT_ADMIN_PASSWORD: ${ERPNEXT_ADMIN_PASSWORD:-admin}
+      SIDECAR_PUBLIC_URL: http://localhost:${PORT:-3000}
+    command:
+      - sh
+      - -c
+      - >
+        echo "Waiting for ERPNext frontend...";
+        until node -e "fetch('http://erpnext-frontend:8080/api/method/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; do
+          sleep 3;
+        done;
+        node /app/erpnext/configure-desk-ui.mjs
+
 volumes:
   pgdata: {}
   erpnext-db-data: {}

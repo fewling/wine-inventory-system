@@ -62,16 +62,16 @@ curl -sf http://localhost:3000/health
 | **REST API** | `http://localhost:3000/api/v1/*` | `x-api-key: wine-demo-key-2026` + `x-user-role` |
 | **MCP Gateway** | `POST http://localhost:3000/mcp` | JSON-RPC 2.0 (`tools/list`, `tools/call`, `resources/read`) |
 
-### Option B — Full ERPNext v15 Desk UI + Embedded Module 4 (~3–5 min first boot)
-Boots MariaDB, Redis, Frappe/ERPNext v15, trims 24 non-wine modules, applies 95 form `Property Setter`s, seeds master data, and embeds the live **AI Intelligence & MCP** panel directly inside the ERPNext **Wine Cellar** workspace:
+### Option B — Full ERPNext v15 Desk UI + AI Sidecar (1 Command, ~3–5 min first boot)
+Boots **both** services together — PostgreSQL 16 + NestJS AI/MCP Sidecar **and** ERPNext v15 (MariaDB + Redis + Frappe) — and automatically runs `erpnext-ui-setup` to complete the Setup Wizard, seed all wines/suppliers, hide 24 non-wine modules, apply 95 form `Property Setter`s, and embed **Module 4 (AI Insights & MCP)** directly inside the ERPNext **Wine Cellar** workspace:
 
 ```bash
-docker compose --profile erpnext up -d
-npm run erpnext:setup-ui
+docker compose --profile erpnext up -d --build
 ```
 
 - **ERPNext Desk UI:** http://localhost:8085/app/wine-cellar (`Administrator` / `admin`)
-- Switch sidecar to live ERPNext adapter mode via `.env` (`ERP_MODE=erpnext`, `ERPNEXT_URL=http://erpnext-frontend:8080`, `ERPNEXT_API_KEY`, `ERPNEXT_API_SECRET`).
+- **NestJS AI & MCP Sidecar:** http://localhost:3000/ (Swagger: `/api/docs`, MCP: `POST /mcp`)
+- *(Optional: re-run UI setup standalone anytime with `npm run erpnext:setup-ui`, or set `ERP_MODE=erpnext` in `.env` for live Frappe REST adapter mode.)*
 
 ---
 

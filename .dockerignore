@@ -5,7 +5,6 @@ npm-debug.log
 .git
 .gitignore
 test
-erpnext
 sql
 sample-data
 docs
