@@ -45,13 +45,17 @@ flowchart LR
 
 ---
 
-## Quick Start
+## Quick Start (1 Command — Both Services Simultaneously)
 
-### Option A — Full Stack: ERPNext v15 Desk UI + AI Sidecar (1 Command)
-Boots **both** services together — **ERPNext v15** (MariaDB + Redis + Frappe) **and** **PostgreSQL 16 + NestJS AI/MCP Sidecar** — and automatically runs `erpnext-ui-setup` to complete the Setup Wizard, seed all wines & suppliers, hide 24 unrelated ERP modules, apply 95 form `Property Setter`s, and embed **Module 4 (AI Insights & MCP)** directly inside the ERPNext **Wine Cellar** workspace (~3–5 min first boot):
+Starts **PostgreSQL 16 + NestJS AI/MCP Sidecar** and **ERPNext v15 Desk UI** (MariaDB + Redis + Frappe) simultaneously, and automatically runs `erpnext-ui-setup` to complete the Setup Wizard, seed all wines & suppliers, hide 24 unrelated ERP modules, apply 95 form `Property Setter`s, and embed **Module 4 (AI Insights & MCP)** directly inside the ERPNext **Wine Cellar** workspace (~3–5 min first boot):
 
 ```bash
-docker compose --profile erpnext up -d --build
+docker compose up -d --build
+```
+
+Verify sidecar health:
+```bash
+curl -sf http://localhost:3000/health
 ```
 
 | Surface | URL | Credentials / Auth |
@@ -61,15 +65,7 @@ docker compose --profile erpnext up -d --build
 | **Swagger / OpenAPI** | http://localhost:3000/api/docs | Full interactive REST schema |
 | **REST API & MCP Gateway** | `http://localhost:3000/api/v1/*` · `POST /mcp` | `x-api-key: wine-demo-key-2026` + `x-user-role` |
 
-### Option B — Fast Sidecar-Only Demo (`ERP_MODE=local`, ~10s)
-Runs PostgreSQL 16 (pre-seeded with 90 days of deterministic sales, purchasing, stockout-censored SKUs, slow movers, and a sales anomaly) + NestJS API + Web Dashboard + MCP Gateway without booting ERPNext:
-
-```bash
-docker compose up -d --build
-curl -sf http://localhost:3000/health
-```
-
-*(Optional: re-run UI setup standalone anytime with `npm run erpnext:setup-ui`, or set `ERP_MODE=erpnext` in `.env` for live Frappe REST adapter mode.)*
+*(Tip: To start only the lightweight sidecar + PostgreSQL without ERPNext, run `docker compose up -d --build postgres sidecar`. Re-run ERPNext UI setup anytime with `npm run erpnext:setup-ui`, or set `ERP_MODE=erpnext` in `.env` for live Frappe REST adapter mode.)*
 
 ---
 

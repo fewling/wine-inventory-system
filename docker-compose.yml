@@ -48,9 +48,8 @@ services:
       retries: 12
       start_period: 10s
 
-  # ── Optional Full ERPNext v15 Desk UI Stack (--profile erpnext) ──
+  # ── Full ERPNext v15 Desk UI Stack (started simultaneously with Sidecar) ──
   erpnext-db:
-    profiles: ["erpnext"]
     image: mariadb:10.6
     restart: unless-stopped
     healthcheck:
@@ -69,19 +68,16 @@ services:
       - erpnext-db-data:/var/lib/mysql
 
   erpnext-redis-cache:
-    profiles: ["erpnext"]
     image: redis:7-alpine
     restart: unless-stopped
 
   erpnext-redis-queue:
-    profiles: ["erpnext"]
     image: redis:7-alpine
     restart: unless-stopped
     volumes:
       - erpnext-redis-queue-data:/data
 
   erpnext-configurator:
-    profiles: ["erpnext"]
     image: frappe/erpnext:v15
     restart: "no"
     depends_on:
@@ -106,7 +102,6 @@ services:
       - erpnext-logs:/home/frappe/frappe-bench/logs
 
   erpnext-create-site:
-    profiles: ["erpnext"]
     image: frappe/erpnext:v15
     restart: "no"
     depends_on:
@@ -125,7 +120,6 @@ services:
       - erpnext-logs:/home/frappe/frappe-bench/logs
 
   erpnext-backend:
-    profiles: ["erpnext"]
     image: frappe/erpnext:v15
     restart: unless-stopped
     depends_on:
@@ -136,7 +130,6 @@ services:
       - erpnext-logs:/home/frappe/frappe-bench/logs
 
   erpnext-websocket:
-    profiles: ["erpnext"]
     image: frappe/erpnext:v15
     restart: unless-stopped
     depends_on:
@@ -148,7 +141,6 @@ services:
       - erpnext-logs:/home/frappe/frappe-bench/logs
 
   erpnext-queue-short:
-    profiles: ["erpnext"]
     image: frappe/erpnext:v15
     restart: unless-stopped
     depends_on:
@@ -160,7 +152,6 @@ services:
       - erpnext-logs:/home/frappe/frappe-bench/logs
 
   erpnext-scheduler:
-    profiles: ["erpnext"]
     image: frappe/erpnext:v15
     restart: unless-stopped
     depends_on:
@@ -172,7 +163,6 @@ services:
       - erpnext-logs:/home/frappe/frappe-bench/logs
 
   erpnext-frontend:
-    profiles: ["erpnext"]
     image: frappe/erpnext:v15
     restart: unless-stopped
     depends_on:
@@ -197,7 +187,6 @@ services:
       - erpnext-logs:/home/frappe/frappe-bench/logs
 
   erpnext-ui-setup:
-    profiles: ["erpnext"]
     build: .
     restart: "no"
     depends_on:
