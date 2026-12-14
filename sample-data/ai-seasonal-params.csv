@@ -1,0 +1,6 @@
+scenario_name,horizon_days,lookback_days,red_multiplier,white_multiplier,sparkling_multiplier,rose_multiplier,notes
+Baseline_Normal,30,90,1.0,1.0,1.0,1.0,Standard steady-state monthly demand forecast
+Festive_Dec_CNY,30,90,1.4,1.1,2.0,0.9,Year-end holiday and Lunar New Year banquet surge
+Summer_Terrace,30,90,0.85,1.35,1.25,1.6,Warm-weather dining shift toward White and Rose
+Mid_Autumn_Banquet,30,90,1.6,1.1,1.3,0.95,Corporate gifting and fine Red wine demand spike
+Conservative_Slowdown,30,90,0.8,0.85,0.75,0.8,Downside buffer test for slow-mover identification
