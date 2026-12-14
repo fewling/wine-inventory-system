@@ -1,99 +1,111 @@
-# Wine Inventory System (ERPNext + AI & MCP Sidecar)
+# Wine Inventory System — ERPNext v15 + NestJS AI & MCP Sidecar
 
-A modern **Wine Cellar & Inventory Management System** designed for hospitality and F&B teams. It combines an enterprise-grade ERP (**ERPNext v15**) for daily operations with a lightweight **NestJS AI & MCP Sidecar** for demand forecasting, stockout alerts, and safe AI assistant access.
+A **Wine Inventory & Cellar Operations System** pairing **ERPNext v15** (core ERP, purchasing, and POS) with a decoupled **NestJS 10 + PostgreSQL 16** sidecar for **AI demand forecasting, anomaly detection, and Model Context Protocol (MCP)** agent governance.
 
 ---
 
-## How It Works (In Plain English)
+## Architecture Overview
 
 ```mermaid
 flowchart LR
-    STAFF["Staff & Managers<br/>ERPNext Desk UI · Web Dashboard"]
-    AI_AGENT["AI Assistants (MCP)<br/>Claude · Copilot · Internal Bots"]
+    STAFF["Staff & Managers<br/>ERPNext Desk UI · Web Dashboard · Swagger"]
+    AGENT["AI Agents (MCP)<br/>Claude · Copilot · Internal Assistants"]
 
-    subgraph SYSTEM["Two Clean Parts"]
-        ERP["ERPNext v15 (Core ERP)<br/>1. Wine Catalog · 2. Purchasing (GRN) · 3. Sales (POS)"]
-        SIDECAR["NestJS AI & MCP Sidecar<br/>4. AI Forecasts · Stockout Alerts · Safe AI Gateway"]
+    subgraph CORE["Core Transactional ERP (Modules 1–3)"]
+        ERP["ERPNext v15 (Frappe REST)<br/>Item · Purchase Order · Purchase Receipt (GRN) · POS Invoice"]
+    end
+
+    subgraph SIDECAR["NestJS AI & MCP Sidecar (TypeScript)"]
+        SEC["Security Pipeline<br/>Helmet · Throttler · x-api-key + RBAC · ValidationPipe · X-Request-ID"]
+        API["REST API (/api/v1/*) & MCP Gateway (POST /mcp)<br/>ErpNextClientService (ERP_MODE=local|erpnext) · AI Forecast Engine"]
+        PG[("PostgreSQL 16<br/>Normalized Schema · Stock Ledger Trigger · Reporting Views")]
     end
 
     STAFF --> ERP
-    STAFF --> SIDECAR
-    AI_AGENT -->|Read Reports & Draft POs Only| SIDECAR
-    SIDECAR <--> ERP
+    STAFF --> SEC
+    AGENT -->|JSON-RPC 2.0| SEC
+    SEC --> API --> PG
+    API <-->|Frappe REST API| ERP
 ```
 
-### Why Two Parts?
-- **ERPNext handles daily operations** (inventory, purchasing, POS, accounting) so we don't reinvent standard ERP features. We trimmed away 20+ unrelated ERP screens so staff see one clean **Wine Cellar** workspace.
-- **NestJS Sidecar handles AI & AI-Agent safety** — running demand forecasts and giving AI assistants (via **MCP**) safe, read-only access plus **Draft-only Purchase Orders** that still require human approval before buying anything. Because it's separate, ERP upgrades stay safe and the AI engine can plug into *any* ERP.
+### Why ERPNext + NestJS Sidecar?
+- **No ERP reinvention:** ERPNext owns core inventory, supplier purchasing, POS, and accounting (trimmed to a single **Wine Cellar** workspace with 24 non-wine modules hidden).
+- **Decoupled AI & Governance boundary:** ERPNext does not ship a native MCP server. Running Module 4 and `POST /mcp` in NestJS enforces strict **RBAC**, **rate limiting**, **`DRAFT`-only PO creation**, and **`idempotency_key` deduplication** without modifying ERPNext core — keeping ERP upgrades safe and making the AI/MCP layer portable to any ERP.
 
 ---
 
-## The 4 Core Functions
+## Core Functional Coverage
 
-| # | Module | What Staff Can Do | Built-In Report |
+| # | Module | Key Capabilities & Technical Guarantees | Required Report |
 | :-: | :--- | :--- | :--- |
-| **1** | **Items Master** | Add wines manually or upload in bulk via CSV (`SKU`, Vintage, Region, Category, Cost, Price, Reorder Level). | **Inventory Master Summary** (active SKUs, category split, stock value) |
-| **2** | **Purchasing (Inflow)** | Create supplier Purchase Orders, receive partial or full deliveries (**GRN**), and auto-update average unit cost. | **Supplier Inflow & Cost Analysis** (monthly volume & top suppliers) |
-| **3** | **Sales (Outflow / POS)** | Record wine sales with real-time stock deduction (prevents overselling), issue receipts, and handle refunds safely. | **Daily Sales & Stock Outflow** (top-selling wines & revenue by category) |
-| **4** | **AI Insights & MCP** | Adjust seasonal demand (e.g., holiday sparkling surge), spot stockout risks, slow movers, and unusual sales spikes, and create **1-click Draft POs**. | **AI Intelligent Insights Report** + **MCP Gateway** for AI assistants |
+| **1** | **Items Master** | Manual CRUD + formula-injection-safe batch CSV import (`SKU`, Vintage, Region, Category, Cost, Price, Reorder Level, Lead Time); filterable/sortable catalog + item stock ledger. | **Inventory Master Summary** (active SKUs, category breakdown, cost & retail valuation) |
+| **2** | **Purchasing (Inflow)** | Supplier POs with partial & full batch receiving (`DRAFT → SUBMITTED → PARTIALLY_RECEIVED → RECEIVED`), atomic **GRN** generation, and **Weighted Average Cost (WAC)** recalculation. | **Supplier Inflow & Cost Analysis** (monthly procurement volume & top supplier spend) |
+| **3** | **Sales (Outflow / POS)** | Real-time stock deduction using `SELECT ... FOR UPDATE` row locking + `CHECK (stock_qty >= 0)` oversell prevention, Sales Receipts, and idempotent `REFUNDED` stock restoration. | **Daily Sales & Stock Outflow** (top-selling wines & revenue share by category) |
+| **4** | **AI Insights & MCP** | 90-day velocity with **per-category seasonal multipliers**, **stockout-censored demand flag**, slow-mover detection, **z-score anomaly detection**, optional Gemini/OpenAI narrative (numeric-only input + deterministic fallback), and 1-click **Draft PO** creation via MCP. | **AI Intelligent Insights Report** + **MCP JSON-RPC 2.0** (`7` tools + `wine://reports/*`) |
 
 ---
 
 ## Quick Start
 
-### Option A — Fast 1-Command Demo (~10 seconds)
-Runs the **Web Dashboard, REST API, AI Engine, MCP Gateway, and PostgreSQL** pre-loaded with 90 days of realistic wine data:
+### Option A — 1-Command Fast Demo (`ERP_MODE=local`, ~10s)
+Boots PostgreSQL 16 (pre-seeded with 90 days of deterministic sales, purchasing, stockout-censored SKUs, slow movers, and a sales anomaly) + NestJS API + Web Dashboard + MCP Gateway:
 
 ```bash
 docker compose up -d --build
+curl -sf http://localhost:3000/health
 ```
 
-- **Web Dashboard (All 4 Modules):** http://localhost:3000/
-- **Interactive API Docs (Swagger):** http://localhost:3000/api/docs
-- **Health Check:** http://localhost:3000/health
-- **Demo Key & Role:** Pre-filled in the dashboard (`x-api-key: wine-demo-key-2026`, switch roles live between `ADMIN`, `BUYER`, `CASHIER`, `ANALYST`, `AI_AGENT`).
+| Surface | URL | Auth / Notes |
+| :--- | :--- | :--- |
+| **Web Dashboard** | http://localhost:3000/ | Pre-wired demo key + live RBAC role switcher |
+| **Swagger / OpenAPI** | http://localhost:3000/api/docs | Full interactive REST schema |
+| **REST API** | `http://localhost:3000/api/v1/*` | `x-api-key: wine-demo-key-2026` + `x-user-role` |
+| **MCP Gateway** | `POST http://localhost:3000/mcp` | JSON-RPC 2.0 (`tools/list`, `tools/call`, `resources/read`) |
 
----
-
-### Option B — Full ERPNext Desk UI + Embedded AI Panel (~3–5 min first boot)
-Boots the complete **ERPNext v15** stack alongside the AI Sidecar, hides non-wine menus, seeds all wines/suppliers, and embeds **Module 4 (AI Insights)** directly inside ERPNext:
+### Option B — Full ERPNext v15 Desk UI + Embedded Module 4 (~3–5 min first boot)
+Boots MariaDB, Redis, Frappe/ERPNext v15, trims 24 non-wine modules, applies 95 form `Property Setter`s, seeds master data, and embeds the live **AI Intelligence & MCP** panel directly inside the ERPNext **Wine Cellar** workspace:
 
 ```bash
-# 1. Start PostgreSQL, AI Sidecar, and ERPNext v15
 docker compose --profile erpnext up -d
-
-# 2. Auto-configure the clean "Wine Cellar" Desk UI & seed wine data
 npm run erpnext:setup-ui
 ```
 
-- **ERPNext Desk UI:** http://localhost:8085/app/wine-cellar (Login: `Administrator` / `admin`)
-- **AI & MCP Sidecar:** http://localhost:3000/ *(or set `SIDECAR_PUBLIC_URL` if using a custom port)*
+- **ERPNext Desk UI:** http://localhost:8085/app/wine-cellar (`Administrator` / `admin`)
+- Switch sidecar to live ERPNext adapter mode via `.env` (`ERP_MODE=erpnext`, `ERPNEXT_URL=http://erpnext-frontend:8080`, `ERPNEXT_API_KEY`, `ERPNEXT_API_SECRET`).
 
 ---
 
-## Sample CSV Files (All 4 Modules)
+## Security, RBAC & Quick API Verification
 
-Ready-to-test sample CSVs live in [`sample-data/`](./sample-data/):
-- [`wines-import.csv`](./sample-data/wines-import.csv) — Batch wine catalog upload (Module 1)
-- [`purchasing-po-import.csv`](./sample-data/purchasing-po-import.csv) — Sample Purchase Orders & partial/full GRNs (Module 2)
-- [`sales-pos-import.csv`](./sample-data/sales-pos-import.csv) — Sample POS sales, pending & refunded orders (Module 3)
-- [`ai-seasonal-params.csv`](./sample-data/ai-seasonal-params.csv) — Seasonal demand scenarios like Festive/CNY & Summer (Module 4)
-
----
-
-## Run Automated Tests
+All `/api/v1/*` and `POST /mcp` routes enforce `helmet`, CORS, 5 MB payload limits, `@nestjs/throttler`, strict `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`), `X-Request-ID` correlation logging, sanitized PG error mapping (`AllExceptionsFilter`), and always-on `x-api-key` + `x-user-role` RBAC (`ADMIN`, `BUYER`, `CASHIER`, `ANALYST`, `AI_AGENT`).
 
 ```bash
-npm install
-npm run build
-npm run test:e2e
+# AI Demand Forecast with per-category seasonal multipliers (Module 4)
+curl -s -X POST http://localhost:3000/api/v1/analytics/forecast \
+  -H "Content-Type: application/json" -H "x-api-key: wine-demo-key-2026" -H "x-user-role: ANALYST" \
+  -d '{"horizonDays":30,"lookbackDays":90,"seasonalMultipliers":{"Red":1.4,"White":1.0,"Sparkling":2.0,"Rose":0.9},"useLlm":false}' | jq .summary
+
+# Governed Draft PO via MCP JSON-RPC 2.0 (idempotent, forced DRAFT, created_by=AI_AGENT:mcp)
+curl -s -X POST http://localhost:3000/mcp \
+  -H "Content-Type: application/json" -H "x-api-key: wine-demo-key-2026" -H "x-user-role: AI_AGENT" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_draft_purchase_order","arguments":{"supplierId":1,"idempotencyKey":"demo-mcp-po-001","items":[{"sku":"WINE-RED-001","orderedQty":30}]}}}' | jq .
 ```
-Runs 22 end-to-end tests covering all 4 modules, all 4 reports, CSV security, oversell & refund protection, AI forecasting, MCP tools, and role-based access control.
 
 ---
 
-## Deep-Dive Documentation (For Technical Reviewers)
+## Sample Data & Automated Tests
 
-- **[Technical Specification (`docs/TECHNICAL_SPEC.md`)](./docs/TECHNICAL_SPEC.md)** — Full architecture, database ERD, ERPNext DocType mapping, security/RBAC matrix, sample API I/O, and Cloud/CI-CD roadmap.
-- **[AI Engineering Workflow (`docs/AI_WORKFLOW.md`)](./docs/AI_WORKFLOW.md)** — How this system was designed, self-critiqued, built, and verified using a multi-agent workflow.
-- **[Contracts (`contracts/`)](./contracts/)** — Locked PostgreSQL/ERPNext schemas and NestJS/MCP API contracts.
+- **Sample CSVs (All 4 Modules):** [`wines-import.csv`](./sample-data/wines-import.csv), [`purchasing-po-import.csv`](./sample-data/purchasing-po-import.csv), [`sales-pos-import.csv`](./sample-data/sales-pos-import.csv), [`ai-seasonal-params.csv`](./sample-data/ai-seasonal-params.csv).
+- **Automated Verification (22 E2E Tests):**
+  ```bash
+  npm install && npm run build && npm run test:e2e
+  ```
+  Covers Modules 1–4, all 4 reports, CSV formula-injection defense, partial GRN + WAC math, oversell & double-refund guards, seasonal forecast sensitivity, MCP idempotency & RBAC, and ERPNext fixtures/client mocks.
+
+---
+
+## Documentation
+
+- **[Technical Specification (`docs/TECHNICAL_SPEC.md`)](./docs/TECHNICAL_SPEC.md)** — System architecture, PostgreSQL ERD, ERPNext DocType & Custom Field mapping, ACID invariants, RBAC matrix, sample I/O, and Cloud/CI-CD roadmap.
+- **[AI Engineering Workflow (`docs/AI_WORKFLOW.md`)](./docs/AI_WORKFLOW.md)** — Contract-first multi-agent build workflow, adversarial architecture self-review, and AI governance design.
+- **[Interface Contracts (`contracts/`)](./contracts/)** — Locked SQL/ERPNext ([`erpnext-contract.md`](./contracts/erpnext-contract.md)) and REST/MCP ([`sidecar-contract.md`](./contracts/sidecar-contract.md)) specs.
