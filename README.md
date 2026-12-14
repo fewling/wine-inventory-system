@@ -155,17 +155,18 @@ curl -s -X POST http://localhost:3000/mcp \
 
 ---
 
-## ERPNext v15 Live Integration Guide
+## ERPNext v15 Live Desk UI & Integration Guide
 
-To connect the sidecar to a live ERPNext v15 instance instead of local-only mode:
+To boot the full **ERPNext v15 Desk UI** (MariaDB + Redis + Frappe site initialization + Nginx frontend) alongside the sidecar:
 
-1. **Boot with the optional ERPNext profile** (or point `ERPNEXT_URL` to an existing Frappe site):
+1. **Boot with the optional ERPNext profile** (first boot pulls images & runs `bench new-site` for `frontend`, ~3–5 min):
    ```bash
    docker compose --profile erpnext up -d
    ```
+   Once `erpnext-create-site` completes, open the **ERPNext Desk UI** at **http://localhost:8085** (configurable via `ERPNEXT_PORT`) and log in with `Administrator` / `admin`.
 2. **Import Custom Fields & Seed ERPNext Master Data** (`Item Group: Wines`, `Supplier`, `Item`, and custom fields from `erpnext/custom_fields.json`):
    ```bash
-   export ERPNEXT_URL="http://localhost:8000"
+   export ERPNEXT_URL="http://localhost:8085"
    export ERPNEXT_API_KEY="your-frappe-api-key"
    export ERPNEXT_API_SECRET="your-frappe-api-secret"
    node erpnext/seed-erpnext.mjs
@@ -173,7 +174,7 @@ To connect the sidecar to a live ERPNext v15 instance instead of local-only mode
 3. **Enable ERPNext Adapter Mode** in `.env`:
    ```env
    ERP_MODE=erpnext
-   ERPNEXT_URL=http://erpnext:8000
+   ERPNEXT_URL=http://erpnext-frontend:8080
    ERPNEXT_API_KEY=your-frappe-api-key
    ERPNEXT_API_SECRET=your-frappe-api-secret
    ```
@@ -207,5 +208,6 @@ curl -sf http://localhost:3000/health
 ## Architecture & Documentation
 
 - **[Technical Specification (`docs/TECHNICAL_SPEC.md`)](./docs/TECHNICAL_SPEC.md)** — Mermaid architecture diagram, ERD, ERPNext DocType & Custom Field mapping, atomic transaction invariants, RBAC matrix, sample I/O, and Cloud/CI-CD deployment roadmap.
+- **[AI-Assisted Multi-Agent Workflow (`docs/AI_WORKFLOW.md`)](./docs/AI_WORKFLOW.md)** — Contract-first multi-agent swarm methodology, adversarial architecture self-review, and enterprise AI governance.
 - **[ERPNext & PostgreSQL Contract (`contracts/erpnext-contract.md`)](./contracts/erpnext-contract.md)** — Exact SQL schema, views, deterministic 90-day seed signals, and CSV formula-safety rules.
 - **[Sidecar & MCP Contract (`contracts/sidecar-contract.md`)](./contracts/sidecar-contract.md)** — REST DTOs, AI forecasting formulas, and MCP JSON-RPC 2.0 specifications.

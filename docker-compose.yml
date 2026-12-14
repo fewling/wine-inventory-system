@@ -38,7 +38,7 @@ services:
       API_KEY: ${API_KEY:-wine-demo-key-2026}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      ERPNEXT_URL: ${ERPNEXT_URL:-http://erpnext:8000}
+      ERPNEXT_URL: ${ERPNEXT_URL:-http://erpnext-frontend:8080}
       ERPNEXT_API_KEY: ${ERPNEXT_API_KEY:-}
       ERPNEXT_API_SECRET: ${ERPNEXT_API_SECRET:-}
     healthcheck:
@@ -48,19 +48,157 @@ services:
       retries: 12
       start_period: 10s
 
-  erpnext:
+  # ── Optional Full ERPNext v15 Desk UI Stack (--profile erpnext) ──
+  erpnext-db:
+    profiles: ["erpnext"]
+    image: mariadb:10.6
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "--password=admin"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --skip-innodb-read-only-compressed
+    environment:
+      MYSQL_ROOT_PASSWORD: admin
+    volumes:
+      - erpnext-db-data:/var/lib/mysql
+
+  erpnext-redis-cache:
+    profiles: ["erpnext"]
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  erpnext-redis-queue:
+    profiles: ["erpnext"]
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - erpnext-redis-queue-data:/data
+
+  erpnext-configurator:
+    profiles: ["erpnext"]
+    image: frappe/erpnext:v15
+    restart: "no"
+    depends_on:
+      erpnext-db:
+        condition: service_healthy
+      erpnext-redis-cache:
+        condition: service_started
+      erpnext-redis-queue:
+        condition: service_started
+    entrypoint: ["bash", "-c"]
+    command:
+      - >
+        ls -1 apps > sites/apps.txt;
+        bench set-config -g db_host erpnext-db;
+        bench set-config -gp db_port 3306;
+        bench set-config -g redis_cache "redis://erpnext-redis-cache:6379";
+        bench set-config -g redis_queue "redis://erpnext-redis-queue:6379";
+        bench set-config -g redis_socketio "redis://erpnext-redis-queue:6379";
+        bench set-config -gp socketio_port 9000;
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-create-site:
+    profiles: ["erpnext"]
+    image: frappe/erpnext:v15
+    restart: "no"
+    depends_on:
+      erpnext-configurator:
+        condition: service_completed_successfully
+    entrypoint: ["bash", "-c"]
+    command:
+      - >
+        if [ -d "sites/frontend" ]; then
+          echo "Site frontend already exists, skipping creation.";
+        else
+          bench new-site --mariadb-user-host-login-scope='%' --admin-password=admin --db-root-username=root --db-root-password=admin --install-app erpnext --set-default frontend;
+        fi
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-backend:
     profiles: ["erpnext"]
     image: frappe/erpnext:v15
     restart: unless-stopped
-    ports:
-      - "8000:8000"
+    depends_on:
+      erpnext-create-site:
+        condition: service_completed_successfully
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-websocket:
+    profiles: ["erpnext"]
+    image: frappe/erpnext:v15
+    restart: unless-stopped
+    depends_on:
+      erpnext-create-site:
+        condition: service_completed_successfully
+    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-queue-short:
+    profiles: ["erpnext"]
+    image: frappe/erpnext:v15
+    restart: unless-stopped
+    depends_on:
+      erpnext-create-site:
+        condition: service_completed_successfully
+    command: ["bench", "worker", "--queue", "short,default"]
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-scheduler:
+    profiles: ["erpnext"]
+    image: frappe/erpnext:v15
+    restart: unless-stopped
+    depends_on:
+      erpnext-create-site:
+        condition: service_completed_successfully
+    command: ["bench", "schedule"]
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
+
+  erpnext-frontend:
+    profiles: ["erpnext"]
+    image: frappe/erpnext:v15
+    restart: unless-stopped
+    depends_on:
+      erpnext-backend:
+        condition: service_started
+      erpnext-websocket:
+        condition: service_started
+    command: ["nginx-entrypoint.sh"]
     environment:
-      # Optional ERPNext v15 runtime & Frappe REST API integration settings
-      FRAPPE_SITE_NAME_HEADER: ${ERPNEXT_SITE_NAME:-wine-inventory.localhost}
-      ERPNEXT_API_KEY: ${ERPNEXT_API_KEY:-}
-      ERPNEXT_API_SECRET: ${ERPNEXT_API_SECRET:-}
-      ERPNEXT_DEFAULT_COMPANY: ${ERPNEXT_DEFAULT_COMPANY:-Wine Inventory Demo}
-      ERPNEXT_DEFAULT_WAREHOUSE: ${ERPNEXT_DEFAULT_WAREHOUSE:-Main Cellar - WI}
+      BACKEND: erpnext-backend:8000
+      FRAPPE_SITE_NAME_HEADER: frontend
+      SOCKETIO: erpnext-websocket:9000
+      UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: "off"
+      PROXY_READ_TIMEOUT: "120"
+      CLIENT_MAX_BODY_SIZE: 50m
+    ports:
+      - "${ERPNEXT_PORT:-8085}:8080"
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - erpnext-logs:/home/frappe/frappe-bench/logs
 
 volumes:
   pgdata: {}
+  erpnext-db-data: {}
+  erpnext-redis-queue-data: {}
+  erpnext-sites: {}
+  erpnext-logs: {}
