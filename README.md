@@ -8,24 +8,24 @@ A **Wine Inventory & Cellar Operations System** pairing **ERPNext v15** (core ER
 
 ```mermaid
 flowchart LR
-    STAFF["Staff & Managers<br/>ERPNext Desk UI · Web Dashboard · Swagger"]
-    AGENT["AI Agents (MCP)<br/>Claude · Copilot · Internal Assistants"]
+    STAFF["Staff & Managers<br/>ERPNext · Dashboard"]
+    AGENT["AI Agents<br/>MCP Clients"]
 
-    subgraph CORE["Core Transactional ERP (Modules 1–3)"]
-        ERP["ERPNext v15 (Frappe REST)<br/>Item · Purchase Order · Purchase Receipt (GRN) · POS Invoice"]
+    subgraph ERP_BOX["Core ERP (Modules 1–3)"]
+        ERP["ERPNext v15<br/>Items · PO/GRN · POS"]
     end
 
-    subgraph SIDECAR["NestJS AI & MCP Sidecar (TypeScript)"]
-        SEC["Security Pipeline<br/>Helmet · Throttler · x-api-key + RBAC · ValidationPipe · X-Request-ID"]
-        API["REST API (/api/v1/*) & MCP Gateway (POST /mcp)<br/>ErpNextClientService (ERP_MODE=local|erpnext) · AI Forecast Engine"]
-        PG[("PostgreSQL 16<br/>Normalized Schema · Stock Ledger Trigger · Reporting Views")]
+    subgraph SIDECAR["NestJS Sidecar (Module 4 + MCP)"]
+        SEC["Security & RBAC<br/>API Key · Throttler"]
+        API["REST API · AI Engine<br/>MCP Gateway (/mcp)"]
+        PG[("PostgreSQL 16<br/>Ledger · Views")]
     end
 
     STAFF --> ERP
     STAFF --> SEC
     AGENT -->|JSON-RPC 2.0| SEC
     SEC --> API --> PG
-    API <-->|Frappe REST API| ERP
+    API <-->|Frappe REST| ERP
 ```
 
 ### Why ERPNext + NestJS Sidecar?
