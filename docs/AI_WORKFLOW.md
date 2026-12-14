@@ -1,12 +1,12 @@
 # AI-Assisted Engineering & Multi-Agent Workflow
 
-This document explains how AI agents and structured prompt engineering were applied to design, critique, build, and verify the **Wine Inventory System (ERPNext + NestJS AI & MCP Sidecar)** within a 1-hour technical assessment window.
+How we used multi-agent orchestration and contract-first design to build and verify the **Wine Inventory System (ERPNext + NestJS AI & MCP Sidecar)** inside a 1-hour technical assessment.
 
 ---
 
-## 1. Engineering Methodology: Contract-First Multi-Agent Swarm
+## 1. Contract-First Multi-Agent Swarm
 
-Rather than prompting a single agent sequentially (which is slow and prone to context drift), the build was structured as a **4-phase, contract-first multi-agent workflow**:
+Prompting one agent in sequence is slow and drifts on shared interfaces. We split the build into 4 phases:
 
 ```mermaid
 flowchart LR
@@ -18,33 +18,31 @@ flowchart LR
     P0 --> P1 --> P2 --> P3
 ```
 
-### Why This Pattern Works
-- **Zero-guesswork parallelism:** Locking `contracts/erpnext-contract.md` and `contracts/sidecar-contract.md` *before* fanning out prevented workers from drifting on column names, DTO shapes, RBAC headers, or MCP tool schemas.
-- **Disjoint file ownership:** Each parallel worker operated in an isolated workspace owning separate directories (`erpnext/` + `sql/` vs. `src/items|purchasing|sales/` vs. `src/analytics|mcp/` vs. `public/` + `docs/`), eliminating merge conflicts.
-- **Model tiering for efficiency:** Higher-reasoning models handled core transactional SQL, NestJS middleware, AI analytics, MCP governance, and QA auditing, while faster models handled bounded high-output tasks (single-file dashboard, documentation, and live browser checks).
-- **Independent QA separation:** Verification was performed by dedicated read-only verifiers (`qa-auditor` and `browser`) against a clean-room `docker compose down -v && docker compose up -d` environment rather than trusting self-reported builder checks.
+- **Locked contracts first:** The coordinator wrote `contracts/erpnext-contract.md` and `contracts/sidecar-contract.md` before spawning workers. Nobody guessed column names, DTO shapes, RBAC headers, or MCP tool schemas.
+- **Disjoint file ownership:** Each worker edited separate directories (`erpnext/` + `sql/`, `src/items|purchasing|sales/`, `src/analytics|mcp/`, `public/` + `docs/`). Zero merge conflicts.
+- **Model tiering:** Stronger reasoning models wrote transactional SQL, NestJS middleware, AI analytics, MCP governance, and E2E tests. Faster models built the single-file dashboard, docs, and browser checks.
+- **Independent QA:** Dedicated read-only verifiers (`qa-auditor` and `browser`) tested a clean-room `docker compose down -v && docker compose up -d` run instead of relying on builder self-checks.
 
 ---
 
-## 2. Adversarial Self-Review (Architecture Critique Before Coding)
+## 2. Pre-Code Architecture Critique
 
-Before writing implementation code, the initial architecture was subjected to an explicit adversarial review ("roast the architecture") to catch real-world F&B/ERP failure modes early:
+Before writing code, we ran an adversarial review ("roast the architecture") to catch real F&B and ERP failure modes:
 
-| Risk Identified in Self-Review | Architectural Fix Baked In |
+| Risk | Fix |
 | :--- | :--- |
-| **Inventory ledger drift** between mutable `wines.current_stock` and `stock_movements` | Immutable `stock_movements` ledger with a **PostgreSQL trigger** + `CHECK (current_stock >= 0)` so stock updates are atomic and cannot drift. |
-| **Overwriting `unit_cost` on GRN** corrupting inventory valuation | Automatic **Weighted Average Cost (WAC)** recalculation on every Purchase Receipt / GRN. |
-| **Binary PO receiving** breaking on partial supplier shipments | Per-line `received_qty` tracking supporting `DRAFT → APPROVED → PARTIALLY_RECEIVED → RECEIVED`. |
-| **Phantom shrinkage on POS refunds** | Marking a sale `REFUNDED` atomically logs a `+RETURN` stock movement and restores inventory with an idempotency guard (cannot refund twice). |
-| **Naive flat seasonality & stockout-censored demand** in AI forecasts | **Per-category seasonal multipliers** (`Red`, `White`, `Sparkling`, `Rose`) + explicit **stockout-censored demand flag** when recent stock hit zero. |
-| **Duplicate POs from retrying AI agents** via MCP | Governed `create_draft_purchase_order` tool enforces `DRAFT`-only status, tags `created_by = 'AI_AGENT:mcp'`, and deduplicates via `idempotency_key`. |
-| **Reviewer friction booting full ERPNext** in a timed evaluation | Pluggable `ErpNextClientService` supporting `ERP_MODE=local|erpnext` — 1-command PostgreSQL demo out-of-the-box plus ready-to-import ERPNext Custom Fields & REST seeders. |
+| **Inventory ledger drift** between `wines.current_stock` and `stock_movements` | Immutable `stock_movements` ledger with a **PostgreSQL trigger** and `CHECK (stock_qty >= 0)` so stock updates stay atomic. |
+| **Overwriting `unit_cost` on GRN** corrupting inventory valuation | **Weighted Average Cost (WAC)** recalculation on every Purchase Receipt / GRN. |
+| **Binary PO receiving** breaking on partial supplier shipments | Per-line `received_qty` tracking across `DRAFT -> SUBMITTED -> PARTIALLY_RECEIVED -> RECEIVED`. |
+| **Phantom shrinkage on POS refunds** | Setting a sale to `REFUNDED` logs a `+RETURN` movement and restores stock with an idempotency guard (blocks double refunds). |
+| **Flat seasonality and stockout-censored demand** in AI forecasts | Per-category seasonal multipliers (`Red`, `White`, `Sparkling`, `Rose`) plus a **stockout-censored demand flag** when recent stock hit zero. |
+| **Duplicate POs from retrying AI agents** via MCP | `create_draft_purchase_order` forces `DRAFT` status, tags `created_by = 'AI_AGENT:mcp'`, and deduplicates via `idempotency_key`. |
+| **Slow ERPNext cold start** during evaluation | Pluggable `ErpNextClientService` (`ERP_MODE=local|erpnext`) plus automated `erpnext-ui-setup` in Docker Compose. |
 
 ---
 
-## 3. Enterprise AI Governance & Production Readiness
+## 3. Enterprise AI Governance
 
-The system demonstrates practical AI adoption aligned with enterprise IT standards:
-- **Deterministic core + optional LLM layer:** Quantitative forecasting, z-score anomaly detection, and reorder calculations run deterministically in TypeScript/SQL so outputs are auditable, repeatable, and work zero-config. When `GEMINI_API_KEY` or `OPENAI_API_KEY` is provided, the LLM receives **structured numeric aggregates only** (mitigating prompt injection and PII exposure).
-- **Human-in-the-loop automation via MCP:** External AI assistants (`POST /mcp`, JSON-RPC 2.0) have read-only access to catalog, reports, and forecasts, and are restricted to creating **`DRAFT` Purchase Orders** — human buyers retain final approval before any financial commitment or stock movement occurs.
-- **Day-2 Build-vs.-Buy alignment:** In production, **ERPNext** (or an existing ERP/POS) owns core accounting, multi-outlet warehousing, and POS operations (Modules 1–3), while the **NestJS AI & MCP Sidecar** provides non-invasive AI intelligence and agent integration (Module 4) without forking the ERP core.
+- **Deterministic core, optional LLM:** Forecasting, z-score anomaly detection, and reorder math run in TypeScript and SQL with repeatable outputs and zero external keys. When you set `GEMINI_API_KEY` or `OPENAI_API_KEY`, the LLM receives structured numeric aggregates (no raw user text, no PII).
+- **Human-in-the-loop MCP:** External AI assistants (`POST /mcp`, JSON-RPC 2.0) read catalog, reports, and forecasts. Their sole write tool creates **`DRAFT` Purchase Orders**. Human buyers approve every order before money moves or stock changes.
+- **Day-2 ERP fit:** ERPNext owns accounting, multi-outlet warehousing, and POS (Modules 1-3). The NestJS sidecar owns AI intelligence and agent access (Module 4) without forking ERPNext core.
