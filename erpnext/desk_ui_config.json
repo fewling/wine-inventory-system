@@ -1,0 +1,213 @@
+{
+  "appBranding": {
+    "app_name": "VintnerOS Cellar",
+    "title_prefix": "VintnerOS",
+    "disable_signup": 1,
+    "show_footer_on_login": 0
+  },
+  "setupWizardDefaults": {
+    "language": "english",
+    "country": "United States",
+    "timezone": "America/New_York",
+    "currency": "USD",
+    "company_name": "Wine Inventory Demo",
+    "company_abbr": "WI",
+    "chart_of_accounts": "Standard",
+    "fy_start_date": "2026-01-01",
+    "fy_end_date": "2026-12-31",
+    "full_name": "Cellar Admin",
+    "email": "admin@vintneros.local",
+    "password": "admin"
+  },
+  "navbarTrim": {
+    "hideHelpLabels": [
+      "Documentation",
+      "User Forum",
+      "Frappe School",
+      "Report an Issue",
+      "Frappe Support"
+    ],
+    "hideSettingsLabels": [
+      "View Website",
+      "Apps",
+      "Session Defaults"
+    ],
+    "customSettingsItem": {
+      "item_label": "AI & MCP Sidecar",
+      "item_type": "Route",
+      "route": "http://localhost:3000/",
+      "hidden": 0
+    }
+  },
+  "workspaceName": "Wine Cellar",
+  "keepVisibleWorkspaces": [
+    "Wine Cellar"
+  ],
+  "moduleProfile": {
+    "name": "Wine Cellar Staff",
+    "allowedModules": [
+      "Stock",
+      "Buying",
+      "Selling",
+      "Accounts",
+      "Setup",
+      "Desk",
+      "Printing",
+      "Contacts",
+      "Core"
+    ]
+  },
+  "demoUsers": [
+    {
+      "email": "buyer@vintneros.local",
+      "first_name": "Claire",
+      "last_name": "Buyer",
+      "roles": ["Purchase Manager", "Stock Manager", "Item Manager"],
+      "default_workspace": "Wine Cellar",
+      "module_profile": "Wine Cellar Staff"
+    },
+    {
+      "email": "cashier@vintneros.local",
+      "first_name": "Marco",
+      "last_name": "Cashier",
+      "roles": ["Sales User", "Stock User"],
+      "default_workspace": "Wine Cellar",
+      "module_profile": "Wine Cellar Staff"
+    }
+  ],
+  "numberCards": [
+    {
+      "name": "Active Wine SKUs",
+      "label": "Active Wine SKUs",
+      "type": "Document Type",
+      "document_type": "Item",
+      "function": "Count",
+      "is_public": 1,
+      "is_standard": 0,
+      "show_percentage_stats": 0,
+      "filters_json": "[[\"Item\",\"item_group\",\"=\",\"Wines\",false],[\"Item\",\"disabled\",\"=\",0,false]]",
+      "color": "#7e1c39"
+    },
+    {
+      "name": "Wine Suppliers",
+      "label": "Wine Suppliers",
+      "type": "Document Type",
+      "document_type": "Supplier",
+      "function": "Count",
+      "is_public": 1,
+      "is_standard": 0,
+      "show_percentage_stats": 0,
+      "filters_json": "[[\"Supplier\",\"supplier_group\",\"=\",\"Wine Importers\",false]]",
+      "color": "#0f766e"
+    },
+    {
+      "name": "Purchase Orders",
+      "label": "Purchase Orders",
+      "type": "Document Type",
+      "document_type": "Purchase Order",
+      "function": "Count",
+      "is_public": 1,
+      "is_standard": 0,
+      "show_percentage_stats": 0,
+      "filters_json": "[[\"Purchase Order\",\"docstatus\",\"!=\",2,false]]",
+      "color": "#b45309"
+    },
+    {
+      "name": "POS Sales Invoices",
+      "label": "POS Sales Invoices",
+      "type": "Document Type",
+      "document_type": "POS Invoice",
+      "function": "Count",
+      "is_public": 1,
+      "is_standard": 0,
+      "show_percentage_stats": 0,
+      "filters_json": "[[\"POS Invoice\",\"docstatus\",\"!=\",2,false]]",
+      "color": "#1d4ed8"
+    }
+  ],
+  "customHtmlBlock": {
+    "name": "VintnerOS Cellar Hub",
+    "private": 0,
+    "html": "<div class=\"vc-hub\">\n  <div class=\"vc-hero\">\n    <div class=\"vc-hero-copy\">\n      <span class=\"vc-badge\">VINTNEROS CELLAR WORKSPACE</span>\n      <h2 class=\"vc-title\">Wine Cellar Operations</h2>\n      <p class=\"vc-sub\">Daily wine inventory, supplier receiving, POS checkout, and AI replenishment — with non-essential ERP modules hidden.</p>\n    </div>\n    <div class=\"vc-hero-actions\">\n      <button type=\"button\" class=\"vc-btn vc-btn-primary\" data-action=\"new\" data-doctype=\"Item\">+ Add Wine</button>\n      <button type=\"button\" class=\"vc-btn vc-btn-outline\" data-action=\"external\" data-url=\"http://localhost:3000/\">AI &amp; MCP Dashboard &#8599;</button>\n    </div>\n  </div>\n\n  <div class=\"vc-grid\">\n    <div class=\"vc-card\">\n      <div class=\"vc-card-step\">01 · INVENTORY</div>\n      <div class=\"vc-card-title\">Wine Catalog</div>\n      <p class=\"vc-card-desc\">Browse vintages, pricing, reorder levels, and stock ledger history.</p>\n      <div class=\"vc-card-links\">\n        <button type=\"button\" class=\"vc-chip vc-chip-solid\" data-action=\"list\" data-doctype=\"Item\">View Wines</button>\n        <button type=\"button\" class=\"vc-chip\" data-action=\"new\" data-doctype=\"Item\">+ New Wine</button>\n      </div>\n    </div>\n\n    <div class=\"vc-card\">\n      <div class=\"vc-card-step\">02 · PURCHASING</div>\n      <div class=\"vc-card-title\">Order &amp; Receive</div>\n      <p class=\"vc-card-desc\">Create supplier Purchase Orders and record partial or full deliveries (GRN).</p>\n      <div class=\"vc-card-links\">\n        <button type=\"button\" class=\"vc-chip vc-chip-solid\" data-action=\"new\" data-doctype=\"Purchase Order\">+ New PO</button>\n        <button type=\"button\" class=\"vc-chip\" data-action=\"new\" data-doctype=\"Purchase Receipt\">Receive GRN</button>\n      </div>\n    </div>\n\n    <div class=\"vc-card\">\n      <div class=\"vc-card-step\">03 · SALES &amp; POS</div>\n      <div class=\"vc-card-title\">POS Checkout</div>\n      <p class=\"vc-card-desc\">Record walk-in, VIP, or restaurant wine sales and handle returns safely.</p>\n      <div class=\"vc-card-links\">\n        <button type=\"button\" class=\"vc-chip vc-chip-solid\" data-action=\"new\" data-doctype=\"POS Invoice\">+ New Sale</button>\n        <button type=\"button\" class=\"vc-chip\" data-action=\"list\" data-doctype=\"POS Invoice\">Invoices</button>\n      </div>\n    </div>\n\n    <div class=\"vc-card vc-card-accent\">\n      <div class=\"vc-card-step\">04 · AI &amp; MCP</div>\n      <div class=\"vc-card-title\">Demand Intelligence</div>\n      <p class=\"vc-card-desc\">Seasonal forecasts, stockout alerts, slow movers, and 1-click Draft POs.</p>\n      <div class=\"vc-card-links\">\n        <button type=\"button\" class=\"vc-chip vc-chip-solid\" data-action=\"external\" data-url=\"http://localhost:3000/\">AI Studio &#8599;</button>\n        <button type=\"button\" class=\"vc-chip\" data-action=\"external\" data-url=\"http://localhost:3000/api/docs\">API Docs</button>\n      </div>\n    </div>\n  </div>\n\n  <div class=\"vc-guide\">\n    <span class=\"vc-guide-label\">Staff Quick Start</span>\n    <div class=\"vc-guide-steps\">\n      <div class=\"vc-guide-step\"><span class=\"vc-num\">1</span><span>Open <strong>View Wines</strong> to check vintages &amp; stock</span></div>\n      <div class=\"vc-guide-step\"><span class=\"vc-num\">2</span><span>Use <strong>+ New PO</strong> &rarr; <strong>Receive GRN</strong> to restock</span></div>\n      <div class=\"vc-guide-step\"><span class=\"vc-num\">3</span><span>Use <strong>+ New Sale</strong> or <strong>AI Studio</strong> for forecasts</span></div>\n    </div>\n  </div>\n</div>",
+    "style": ".vc-hub { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif; color: #1f2937; display: flex; flex-direction: column; gap: 14px; }\n.vc-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 26px; border-radius: 14px; background: linear-gradient(135deg, #2b0f1b 0%, #5b1830 58%, #7e1c39 100%); color: #ffffff; box-shadow: 0 8px 24px rgba(43, 15, 27, 0.14); }\n.vc-hero-copy { flex: 1 1 380px; max-width: 520px; }\n.vc-badge { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #fce7f3; margin-bottom: 8px; }\n.vc-title { margin: 0 0 6px 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: #ffffff; }\n.vc-sub { margin: 0; font-size: 13px; line-height: 1.5; color: rgba(255, 255, 255, 0.85); }\n.vc-hero-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; flex-shrink: 0; }\n.vc-btn { appearance: none; border-radius: 9px; padding: 9px 15px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease; border: 1px solid transparent; }\n.vc-btn:hover { transform: translateY(-1px); }\n.vc-btn-primary { background: #ffffff; color: #6b1b34; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); }\n.vc-btn-primary:hover { background: #fdf2f4; }\n.vc-btn-outline { background: rgba(255, 255, 255, 0.1); color: #ffffff; border-color: rgba(255, 255, 255, 0.28); }\n.vc-btn-outline:hover { background: rgba(255, 255, 255, 0.18); }\n.vc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }\n@media (max-width: 1100px) { .vc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }\n@media (max-width: 640px) { .vc-grid { grid-template-columns: 1fr; } .vc-hero-actions { flex-wrap: wrap; } }\n.vc-card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: border-color 0.15s ease, box-shadow 0.15s ease; }\n.vc-card:hover { border-color: #d6b4be; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06); }\n.vc-card-accent { background: linear-gradient(180deg, #fffafa 0%, #fdf2f4 100%); border-color: #f3d5de; }\n.vc-card-step { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: #981f41; }\n.vc-card-title { font-size: 15px; font-weight: 700; color: #111827; margin-top: 2px; }\n.vc-card-desc { margin: 0; font-size: 12.5px; line-height: 1.45; color: #6b7280; flex: 1; }\n.vc-card-links { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 4px; }\n.vc-chip { appearance: none; border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; background: #f8fafc; color: #334155; border: 1px solid #e2e8f0; transition: all 0.12s ease; }\n.vc-chip:hover { background: #f1f5f9; border-color: #cbd5e1; color: #0f172a; }\n.vc-chip-solid { background: #7e1c39; color: #ffffff; border-color: #7e1c39; }\n.vc-chip-solid:hover { background: #6b1b34; border-color: #6b1b34; color: #ffffff; }\n.vc-guide { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 11px 16px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 12px; color: #475569; }\n.vc-guide-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; padding: 3px 9px; border-radius: 6px; background: #f1e4e8; color: #7e1c39; flex-shrink: 0; }\n.vc-guide-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; flex: 1; min-width: 260px; }\n@media (max-width: 900px) { .vc-guide-steps { grid-template-columns: 1fr; gap: 6px; } }\n.vc-guide-step { display: flex; align-items: center; gap: 7px; }\n.vc-num { width: 18px; height: 18px; border-radius: 999px; background: #7e1c39; color: #ffffff; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }",
+    "script": "root_element.querySelectorAll('[data-action]').forEach((btn) => {\n  btn.addEventListener('click', () => {\n    const action = btn.getAttribute('data-action');\n    const doctype = btn.getAttribute('data-doctype');\n    const url = btn.getAttribute('data-url');\n    if (action === 'external' && url) {\n      window.open(url, '_blank', 'noopener,noreferrer');\n      return;\n    }\n    if (typeof frappe === 'undefined') return;\n    if (action === 'new' && doctype) {\n      frappe.new_doc(doctype);\n    } else if (action === 'list' && doctype) {\n      frappe.set_route('List', doctype);\n    }\n  });\n});"
+  },
+  "workspace": {
+    "name": "Wine Cellar",
+    "label": "Wine Cellar",
+    "title": "Wine Cellar",
+    "icon": "retail",
+    "module": "Stock",
+    "public": 1,
+    "is_hidden": 0,
+    "hide_custom": 0,
+    "sequence_id": 1,
+    "custom_blocks": [
+      {
+        "custom_block_name": "VintnerOS Cellar Hub",
+        "label": "VintnerOS Cellar Hub"
+      }
+    ],
+    "number_cards": [
+      { "number_card_name": "Active Wine SKUs", "label": "Active Wine SKUs" },
+      { "number_card_name": "Wine Suppliers", "label": "Wine Suppliers" },
+      { "number_card_name": "Purchase Orders", "label": "Purchase Orders" },
+      { "number_card_name": "POS Sales Invoices", "label": "POS Sales Invoices" }
+    ],
+    "quick_lists": [
+      {
+        "document_type": "Item",
+        "label": "Wine Catalog",
+        "quick_list_filter": "{\"item_group\":\"Wines\",\"disabled\":0}"
+      },
+      {
+        "document_type": "Purchase Order",
+        "label": "Recent Purchase Orders",
+        "quick_list_filter": "{}"
+      }
+    ],
+    "shortcuts": [],
+    "charts": [],
+    "links": [
+      { "type": "Card Break", "label": "1. Cellar Inventory", "link_count": 4 },
+      { "type": "Link", "label": "Wine Catalog (Items)", "link_type": "DocType", "link_to": "Item" },
+      { "type": "Link", "label": "Stock Ledger", "link_type": "Report", "link_to": "Stock Ledger", "is_query_report": 1 },
+      { "type": "Link", "label": "Stock Balance", "link_type": "Report", "link_to": "Stock Balance", "is_query_report": 1 },
+      { "type": "Link", "label": "Item Groups", "link_type": "DocType", "link_to": "Item Group" },
+
+      { "type": "Card Break", "label": "2. Purchasing & Receiving", "link_count": 4 },
+      { "type": "Link", "label": "Wine Suppliers", "link_type": "DocType", "link_to": "Supplier" },
+      { "type": "Link", "label": "Purchase Orders", "link_type": "DocType", "link_to": "Purchase Order" },
+      { "type": "Link", "label": "Goods Received (GRN)", "link_type": "DocType", "link_to": "Purchase Receipt" },
+      { "type": "Link", "label": "Purchase Analytics", "link_type": "Report", "link_to": "Purchase Analytics", "is_query_report": 1 },
+
+      { "type": "Card Break", "label": "3. Sales & POS", "link_count": 3 },
+      { "type": "Link", "label": "POS Invoices", "link_type": "DocType", "link_to": "POS Invoice" },
+      { "type": "Link", "label": "Customers", "link_type": "DocType", "link_to": "Customer" },
+      { "type": "Link", "label": "Sales Analytics", "link_type": "Report", "link_to": "Sales Analytics", "is_query_report": 1 },
+
+      { "type": "Card Break", "label": "4. Team & Access", "link_count": 3 },
+      { "type": "Link", "label": "Staff Accounts", "link_type": "DocType", "link_to": "User" },
+      { "type": "Link", "label": "Module Profiles", "link_type": "DocType", "link_to": "Module Profile" },
+      { "type": "Link", "label": "Warehouses", "link_type": "DocType", "link_to": "Warehouse" }
+    ],
+    "content": [
+      { "id": "vc_hub_block", "type": "custom_block", "data": { "custom_block_name": "VintnerOS Cellar Hub", "col": 12 } },
+      { "id": "vc_spacer_1", "type": "spacer", "data": { "col": 12 } },
+      { "id": "vc_nc_wines", "type": "number_card", "data": { "number_card_name": "Active Wine SKUs", "col": 3 } },
+      { "id": "vc_nc_suppliers", "type": "number_card", "data": { "number_card_name": "Wine Suppliers", "col": 3 } },
+      { "id": "vc_nc_po", "type": "number_card", "data": { "number_card_name": "Purchase Orders", "col": 3 } },
+      { "id": "vc_nc_pos", "type": "number_card", "data": { "number_card_name": "POS Sales Invoices", "col": 3 } },
+      { "id": "vc_spacer_2", "type": "spacer", "data": { "col": 12 } },
+      { "id": "vc_hdr_live", "type": "header", "data": { "text": "<span class=\"h5\"><b>Live Cellar Activity</b></span>", "col": 12 } },
+      { "id": "vc_ql_items", "type": "quick_list", "data": { "quick_list_name": "Wine Catalog", "col": 6 } },
+      { "id": "vc_ql_po", "type": "quick_list", "data": { "quick_list_name": "Recent Purchase Orders", "col": 6 } },
+      { "id": "vc_spacer_3", "type": "spacer", "data": { "col": 12 } },
+      { "id": "vc_hdr_domains", "type": "header", "data": { "text": "<span class=\"h5\"><b>All Modules &amp; Reports</b></span>", "col": 12 } },
+      { "id": "vc_card_inv", "type": "card", "data": { "card_name": "1. Cellar Inventory", "col": 6 } },
+      { "id": "vc_card_pur", "type": "card", "data": { "card_name": "2. Purchasing & Receiving", "col": 6 } },
+      { "id": "vc_card_sales", "type": "card", "data": { "card_name": "3. Sales & POS", "col": 6 } },
+      { "id": "vc_card_admin", "type": "card", "data": { "card_name": "4. Team & Access", "col": 6 } }
+    ]
+  }
+}

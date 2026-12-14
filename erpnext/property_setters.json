@@ -1,0 +1,952 @@
+[
+  {
+    "doctype": "Property Setter",
+    "name": "Item-inventory_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "inventory_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-variants_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "variants_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-accounting-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "accounting",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-purchasing_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "purchasing_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-sales_details-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "sales_details",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-item_tax_section_break-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "item_tax_section_break",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-quality_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "quality_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-manufacturing-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "manufacturing",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-allow_alternative_item-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "allow_alternative_item",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-has_variants-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "has_variants",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-is_fixed_asset-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "is_fixed_asset",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-over_delivery_receipt_allowance-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "over_delivery_receipt_allowance",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-over_billing_allowance-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "over_billing_allowance",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-brand-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "brand",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-unit_of_measure_conversion-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "unit_of_measure_conversion",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-details-label",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "details",
+    "property": "label",
+    "property_type": "Data",
+    "value": "Wine Details"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-item_code-label",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "item_code",
+    "property": "label",
+    "property_type": "Data",
+    "value": "SKU / Wine Code"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-item_name-label",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "item_name",
+    "property": "label",
+    "property_type": "Data",
+    "value": "Wine Name"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-valuation_rate-label",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "valuation_rate",
+    "property": "label",
+    "property_type": "Data",
+    "value": "Unit Cost (WAC)"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-standard_rate-label",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "standard_rate",
+    "property": "label",
+    "property_type": "Data",
+    "value": "Selling Price"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-item_group-default",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "item_group",
+    "property": "default",
+    "property_type": "Text",
+    "value": "Wines"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-stock_uom-default",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "stock_uom",
+    "property": "default",
+    "property_type": "Text",
+    "value": "Bottle"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-item_group-in_list_view",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "item_group",
+    "property": "in_list_view",
+    "property_type": "Check",
+    "value": "0"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-wine_category-in_list_view",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "wine_category",
+    "property": "in_list_view",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-wine_vintage_year-in_list_view",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "wine_vintage_year",
+    "property": "in_list_view",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-wine_region-in_list_view",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "wine_region",
+    "property": "in_list_view",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-standard_rate-in_list_view",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "standard_rate",
+    "property": "in_list_view",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-wine_vintage_year-label",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "wine_vintage_year",
+    "property": "label",
+    "property_type": "Data",
+    "value": "Vintage"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-wine_region-label",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "wine_region",
+    "property": "label",
+    "property_type": "Data",
+    "value": "Region"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-wine_category-label",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "wine_category",
+    "property": "label",
+    "property_type": "Data",
+    "value": "Category"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-has_variants-in_standard_filter",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "has_variants",
+    "property": "in_standard_filter",
+    "property_type": "Check",
+    "value": "0"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-variant_of-in_standard_filter",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "variant_of",
+    "property": "in_standard_filter",
+    "property_type": "Check",
+    "value": "0"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-item_group-in_standard_filter",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "item_group",
+    "property": "in_standard_filter",
+    "property_type": "Check",
+    "value": "0"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-wine_category-in_standard_filter",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "wine_category",
+    "property": "in_standard_filter",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Item-wine_region-in_standard_filter",
+    "doctype_or_field": "DocField",
+    "doc_type": "Item",
+    "field_name": "wine_region",
+    "property": "in_standard_filter",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Supplier-dashboard_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Supplier",
+    "field_name": "dashboard_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Supplier-tax_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Supplier",
+    "field_name": "tax_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Supplier-accounting_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Supplier",
+    "field_name": "accounting_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Supplier-settings_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Supplier",
+    "field_name": "settings_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Supplier-portal_users_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Supplier",
+    "field_name": "portal_users_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Supplier-is_transporter-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Supplier",
+    "field_name": "is_transporter",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Supplier-defaults_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Supplier",
+    "field_name": "defaults_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Supplier-internal_supplier_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Supplier",
+    "field_name": "internal_supplier_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Supplier-column_break2-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Supplier",
+    "field_name": "column_break2",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Supplier-supplier_group-default",
+    "doctype_or_field": "DocField",
+    "doc_type": "Supplier",
+    "field_name": "supplier_group",
+    "property": "default",
+    "property_type": "Text",
+    "value": "Wine Importers"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Supplier-wine_default_lead_time_days-in_list_view",
+    "doctype_or_field": "DocField",
+    "doc_type": "Supplier",
+    "field_name": "wine_default_lead_time_days",
+    "property": "in_list_view",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-accounting_dimensions_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "accounting_dimensions_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-currency_and_price_list-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "currency_and_price_list",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-section_break_48-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "section_break_48",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-raw_material_details-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "raw_material_details",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-taxes_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "taxes_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-discount_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "discount_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-sec_tax_breakup-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "sec_tax_breakup",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-address_and_contact_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "address_and_contact_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-drop_ship-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "drop_ship",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-terms_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "terms_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-more_info_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "more_info_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-apply_tds-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "apply_tds",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-is_subcontracted-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "is_subcontracted",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-scan_barcode-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "scan_barcode",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-section_break_52-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "section_break_52",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Order-set_warehouse-default",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Order",
+    "field_name": "set_warehouse",
+    "property": "default",
+    "property_type": "Text",
+    "value": "Main Cellar - WI"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Receipt-taxes_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Receipt",
+    "field_name": "taxes_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Receipt-set_warehouse-default",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Receipt",
+    "field_name": "set_warehouse",
+    "property": "default",
+    "property_type": "Text",
+    "value": "Main Cellar - WI"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Receipt-accounting_dimensions_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Receipt",
+    "field_name": "accounting_dimensions_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Receipt-currency_and_price_list-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Receipt",
+    "field_name": "currency_and_price_list",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Receipt-taxes_charges_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Receipt",
+    "field_name": "taxes_charges_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Receipt-section_break_42-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Receipt",
+    "field_name": "section_break_42",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Receipt-sec_tax_breakup-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Receipt",
+    "field_name": "sec_tax_breakup",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Receipt-pricing_rule_details-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Receipt",
+    "field_name": "pricing_rule_details",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Receipt-raw_material_details-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Receipt",
+    "field_name": "raw_material_details",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Receipt-address_and_contact_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Receipt",
+    "field_name": "address_and_contact_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Receipt-terms_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Receipt",
+    "field_name": "terms_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "Purchase Receipt-more_info_tab-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "Purchase Receipt",
+    "field_name": "more_info_tab",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-accounting_dimensions_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "accounting_dimensions_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-customer_po_details-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "customer_po_details",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-address_and_contact-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "address_and_contact",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-currency_and_price_list-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "currency_and_price_list",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-pricing_rule_details-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "pricing_rule_details",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-packing_list-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "packing_list",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-time_sheet_list-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "time_sheet_list",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-taxes_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "taxes_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-sec_tax_breakup-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "sec_tax_breakup",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-loyalty_points_redemption-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "loyalty_points_redemption",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-section_break_49-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "section_break_49",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-advances_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "advances_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-payment_schedule_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "payment_schedule_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-column_break4-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "column_break4",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-terms_section_break-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "terms_section_break",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-edit_printing_settings-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "edit_printing_settings",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-more_information-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "more_information",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-more_info-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "more_info",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-sales_team_section_break-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "sales_team_section_break",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-section_break2-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "section_break2",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doctype": "Property Setter",
+    "name": "POS Invoice-subscription_section-hidden",
+    "doctype_or_field": "DocField",
+    "doc_type": "POS Invoice",
+    "field_name": "subscription_section",
+    "property": "hidden",
+    "property_type": "Check",
+    "value": "1"
+  }
+]

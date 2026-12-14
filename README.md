@@ -163,14 +163,18 @@ To boot the full **ERPNext v15 Desk UI** (MariaDB + Redis + Frappe site initiali
    ```bash
    docker compose --profile erpnext up -d
    ```
-   Once `erpnext-create-site` completes, open the **ERPNext Desk UI** at **http://localhost:8085** (configurable via `ERPNEXT_PORT`) and log in with `Administrator` / `admin`.
-2. **Import Custom Fields & Seed ERPNext Master Data** (`Item Group: Wines`, `Supplier`, `Item`, and custom fields from `erpnext/custom_fields.json`):
+2. **One-Command Trimmed Staff UI & Master Data Setup** (auto-completes the ERPNext Setup Wizard, seeds Custom Fields, Suppliers & 12 Wines, hides all 22 non-wine ERPNext workspaces, simplifies `Item` / `Supplier` / `Purchase Order` / `Purchase Receipt` / `POS Invoice` forms via 95 `Property Setter`s, installs the `Wine Cellar` workspace + VintnerOS Hub + custom SVG logo, and provisions scoped staff accounts):
    ```bash
-   export ERPNEXT_URL="http://localhost:8085"
-   export ERPNEXT_API_KEY="your-frappe-api-key"
-   export ERPNEXT_API_SECRET="your-frappe-api-secret"
-   node erpnext/seed-erpnext.mjs
+   npm run erpnext:setup-ui
+   # Or target a custom URL / credentials:
+   # ERPNEXT_URL=http://localhost:8085 ERPNEXT_ADMIN_PASSWORD=admin node erpnext/configure-desk-ui.mjs
    ```
+   Then clear Frappe cache if already logged in (`docker compose --profile erpnext exec -T erpnext-backend bench --site frontend clear-cache`) and open **http://localhost:8085**:
+   - **Admin:** `Administrator` / `admin` (lands directly on `Wine Cellar`)
+   - **Buyer Staff:** `buyer@vintneros.local` / `VintnerStaff2026!` (scoped `Wine Cellar Staff` Module Profile)
+   - **Cashier Staff:** `cashier@vintneros.local` / `VintnerStaff2026!` (scoped `Wine Cellar Staff` Module Profile)
+
+   *(To seed only master data using Frappe API keys without modifying Desk UI, `node erpnext/seed-erpnext.mjs` remains available.)*
 3. **Enable ERPNext Adapter Mode** in `.env`:
    ```env
    ERP_MODE=erpnext

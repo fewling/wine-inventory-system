@@ -1115,6 +1115,92 @@ describe('Wine Inventory System Sidecar (E2E & Integration)', () => {
       ).toBe(true);
     });
 
+    it('validates erpnext/property_setters.json, erpnext/desk_ui_config.json, and configure-desk-ui.mjs dry-run', () => {
+      const psPath = path.join(process.cwd(), 'erpnext', 'property_setters.json');
+      const uiCfgPath = path.join(process.cwd(), 'erpnext', 'desk_ui_config.json');
+      const scriptPath = path.join(process.cwd(), 'erpnext', 'configure-desk-ui.mjs');
+
+      execFileSync('node', ['--check', scriptPath], { encoding: 'utf8' });
+
+      const propertySetters = JSON.parse(fs.readFileSync(psPath, 'utf8'));
+      const uiCfg = JSON.parse(fs.readFileSync(uiCfgPath, 'utf8'));
+
+      expect(Array.isArray(propertySetters)).toBe(true);
+      expect(propertySetters.length).toBeGreaterThanOrEqual(80);
+      expect(
+        new Set(propertySetters.map((p: any) => p.doc_type)),
+      ).toEqual(
+        new Set([
+          'Item',
+          'Supplier',
+          'Purchase Order',
+          'Purchase Receipt',
+          'POS Invoice',
+        ]),
+      );
+      expect(uiCfg.workspaceName).toBe('Wine Cellar');
+      expect(uiCfg.numberCards).toHaveLength(4);
+
+      const scriptUrl = new URL(`file://${scriptPath}`).href;
+      const runnerCode = `
+        import { configureDeskUi } from ${JSON.stringify(scriptUrl)};
+        const calls = [];
+        const mockFetch = async (url, init = {}) => {
+          const u = String(url);
+          const method = init.method || 'GET';
+          calls.push({ url: u, method });
+          if (u.includes('/api/resource/System%20Settings/System%20Settings')) {
+            return new Response(JSON.stringify({ data: { setup_complete: 1 } }), { status: 200 });
+          }
+          if (u.includes('/api/resource/Workspace?')) {
+            return new Response(JSON.stringify({ data: [
+              { name: 'Wine Cellar', public: 1, is_hidden: 0 },
+              { name: 'Manufacturing', public: 1, is_hidden: 0 },
+              { name: 'Assets', public: 1, is_hidden: 0 }
+            ] }), { status: 200 });
+          }
+          if (u.includes('/api/resource/Module%20Def?')) {
+            return new Response(JSON.stringify({ data: [
+              { name: 'Stock' }, { name: 'Buying' }, { name: 'Manufacturing' }, { name: 'Assets' }
+            ] }), { status: 200 });
+          }
+          if (u.includes('/api/resource/Navbar%20Settings/Navbar%20Settings') && method === 'GET') {
+            return new Response(JSON.stringify({ data: { help_dropdown: [], settings_dropdown: [] } }), { status: 200 });
+          }
+          if (u.includes('/api/resource/File?')) {
+            return new Response(JSON.stringify({ data: [] }), { status: 200 });
+          }
+          if (u.includes('/api/method/upload_file')) {
+            return new Response(JSON.stringify({ message: { file_url: '/files/vintneros-brand.svg' } }), { status: 200 });
+          }
+          if (method === 'GET') {
+            return new Response(JSON.stringify({ message: 'Not Found' }), { status: 404 });
+          }
+          return new Response(JSON.stringify({ data: { name: 'MOCK' } }), { status: 200 });
+        };
+        const summary = await configureDeskUi({
+          baseUrl: 'http://erpnext.mock:8000',
+          apiKey: 'mock-key',
+          apiSecret: 'mock-secret',
+          seedMasterData: false,
+          fetchImpl: mockFetch,
+        });
+        console.log(JSON.stringify({ summary, callCount: calls.length }));
+      `;
+
+      const output = execFileSync('node', ['--input-type=module', '-e', runnerCode], {
+        encoding: 'utf8',
+      });
+      const parsed = JSON.parse(output);
+
+      expect(parsed.summary.workspace).toBe('Wine Cellar');
+      expect(parsed.summary.propertySettersApplied).toBe(propertySetters.length);
+      expect(parsed.summary.hiddenWorkspacesCount).toBe(2);
+      expect(parsed.summary.blockedModulesCount).toBe(2);
+      expect(parsed.summary.brandLogoUrl).toBe('/files/vintneros-brand.svg');
+      expect(parsed.summary.demoUsersConfigured).toBe(2);
+    });
+
     it('tests ErpNextClientService in ERP_MODE=erpnext with mocked fetch, URL-encoded DocTypes, and token auth header', async () => {
       const origMode = process.env.ERP_MODE;
       const origUrl = process.env.ERPNEXT_URL;
