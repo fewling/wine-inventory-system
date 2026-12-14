@@ -184,7 +184,7 @@ All REST endpoints return JSON. Decimal money values may be serialized as number
     "errors": []
   }
   ```
-  - Formula-injection payloads starting with `=`, `+`, `-`, `@`, `\t`, `\r` are sanitized/blocked per `contracts/erpnext-contract.md` §5.2 (`sanitizedCount` incremented or row rejected in `errors`).
+  - Formula-injection payloads starting with `=`, `+`, `-`, `@`, `\t`, `\r` are sanitized/blocked per `docs/02-contracts/erpnext-contract.md` §5.2 (`sanitizedCount` incremented or row rejected in `errors`).
 
 #### `GET /api/v1/reports/inventory-summary`
 - **Response (`200 OK`)**:

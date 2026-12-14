@@ -18,7 +18,7 @@ flowchart LR
     P0 --> P1 --> P2 --> P3
 ```
 
-- **Locked contracts first:** The coordinator wrote `contracts/erpnext-contract.md` and `contracts/sidecar-contract.md` before spawning workers. Nobody guessed column names, DTO shapes, RBAC headers, or MCP tool schemas.
+- **Locked contracts first:** The coordinator wrote `docs/02-contracts/erpnext-contract.md` and `docs/02-contracts/sidecar-contract.md` before spawning workers. Nobody guessed column names, DTO shapes, RBAC headers, or MCP tool schemas.
 - **Disjoint file ownership:** Each worker edited separate directories (`erpnext/` + `sql/`, `src/items|purchasing|sales/`, `src/analytics|mcp/`, `public/` + `docs/`). Zero merge conflicts.
 - **Model tiering:** Stronger reasoning models wrote transactional SQL, NestJS middleware, AI analytics, MCP governance, and E2E tests. Faster models built the single-file dashboard, docs, and browser checks.
 - **Independent QA:** Dedicated read-only verifiers (`qa-auditor` and `browser`) tested a clean-room `docker compose down -v && docker compose up -d` run instead of relying on builder self-checks.

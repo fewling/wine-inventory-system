@@ -100,7 +100,14 @@ curl -s -X POST http://localhost:3000/mcp \
 
 ## Documentation
 
-- **[Technical Specification (`docs/TECHNICAL_SPEC.md`)](./docs/TECHNICAL_SPEC.md):** Architecture, PostgreSQL ERD, ERPNext DocType and Custom Field map, ACID invariants, RBAC matrix, sample I/O, and Cloud/CI-CD roadmap.
-- **[AI Engineering Workflow (`docs/AI_WORKFLOW.md`)](./docs/AI_WORKFLOW.md):** Contract-first multi-agent build workflow, pre-code architecture critique, and AI governance rules.
-- **[Interface Contracts (`contracts/`)](./contracts/):** Locked SQL/ERPNext ([`erpnext-contract.md`](./contracts/erpnext-contract.md)) and REST/MCP ([`sidecar-contract.md`](./contracts/sidecar-contract.md)) specs.
-- **Branches:** [`main`](../../tree/main) holds the standalone NestJS + PostgreSQL prototype. [`feat/wine-inventory-erpnext`](../../tree/feat/wine-inventory-erpnext) (this branch) pairs that sidecar with ERPNext v15.
+See the full **[Documentation Index (`docs/README.md`)](./docs/README.md)** for role-based reading paths:
+
+| Category | Document | Scope |
+| :--- | :--- | :--- |
+| **01. Architecture** | [Technical Specification](./docs/01-architecture/TECHNICAL_SPEC.md) | System design, PostgreSQL ERD, ERPNext DocType map, ACID invariants, RBAC matrix, Cloud & CI/CD roadmap |
+| **02. Contracts** | [ERPNext & SQL Contract](./docs/02-contracts/erpnext-contract.md) | Custom Fields, SQL schema, reporting views, 90-day seed signals, CSV sanitization |
+| **02. Contracts** | [Sidecar & MCP Contract](./docs/02-contracts/sidecar-contract.md) | NestJS REST DTOs, AI forecasting formulas, z-score anomalies, MCP JSON-RPC 2.0 schemas |
+| **03. Engineering** | [AI Engineering Workflow](./docs/03-engineering/AI_WORKFLOW.md) | Contract-first multi-agent workflow, pre-code architecture critique, AI governance |
+| **04. Operations** | [Test & Demo Guide](./docs/04-operations/TEST_AND_DEMO_GUIDE.md) | Step-by-step reviewer walkthrough for ERPNext Desk, Dashboard, MCP `curl`s, and E2E tests |
+
+**Branches:** [`main`](../../tree/main) holds the standalone NestJS + PostgreSQL prototype. [`feat/wine-inventory-erpnext`](../../tree/feat/wine-inventory-erpnext) (this branch) pairs that sidecar with ERPNext v15.
