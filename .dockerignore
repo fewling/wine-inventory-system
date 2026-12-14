@@ -1,0 +1,13 @@
+node_modules
+dist
+npm-debug.log
+.env
+.git
+.gitignore
+test
+erpnext
+sql
+sample-data
+docs
+README.md
+contracts

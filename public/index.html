@@ -1,0 +1,2181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VintnerOS — Wine Inventory, ERP &amp; AI/MCP Control Plane</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23981f41'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-size='18' font-weight='bold' fill='white'%3EV%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            wine: {
+              50: '#fdf2f4',
+              100: '#fbe6ea',
+              200: '#f5cfd7',
+              300: '#eca8b7',
+              400: '#df768e',
+              500: '#cf4868',
+              600: '#b52b4f',
+              700: '#981f41',
+              800: '#7e1c39',
+              900: '#6b1b34',
+              950: '#3c0a19'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .modal-backdrop { background-color: rgba(15, 23, 42, 0.58); backdrop-filter: blur(2px); }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+
+  <!-- Top Navigation & Auth/Role Control Bar -->
+  <header class="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-wine-600 to-wine-900 flex items-center justify-center font-bold text-white shadow-inner border border-wine-400/30">
+          V
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight">VintnerOS Cellar Control</h1>
+            <span id="health-pill" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
+              <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+              <span>Checking...</span>
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">ERPNext Frappe Adapter &amp; NestJS AI / MCP Sidecar</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs">
+          <label for="api-key-input" class="text-slate-400 mr-2 font-medium">x-api-key</label>
+          <input id="api-key-input" type="text" value="wine-demo-key-2026"
+            class="bg-transparent text-slate-100 focus:outline-none w-36 font-mono text-xs"
+            aria-label="API Key" />
+        </div>
+
+        <div class="flex items-center bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs">
+          <label for="role-select" class="text-slate-400 mr-2 font-medium">x-user-role</label>
+          <select id="role-select" class="bg-slate-900 text-amber-300 font-semibold focus:outline-none cursor-pointer">
+            <option value="ADMIN" selected>ADMIN</option>
+            <option value="BUYER">BUYER</option>
+            <option value="CASHIER">CASHIER</option>
+            <option value="ANALYST">ANALYST</option>
+            <option value="AI_AGENT">AI_AGENT</option>
+          </select>
+        </div>
+
+        <a href="/api/docs" target="_blank" rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <span>Swagger Docs</span>
+          <span aria-hidden="true">&#8599;</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 border-t border-slate-800/80">
+      <nav class="flex space-x-1 overflow-x-auto" aria-label="Dashboard sections">
+        <button data-tab="inventory" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-wine-500 text-white whitespace-nowrap transition">
+          1. Inventory &amp; Catalog
+        </button>
+        <button data-tab="purchasing" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+          2. Purchasing &amp; Inflow
+        </button>
+        <button data-tab="sales" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+          3. Sales POS &amp; Outflow
+        </button>
+        <button data-tab="ai-mcp" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+          4. AI Insights &amp; MCP
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+    <!-- Inline RBAC / API Notice Banner (Cleanly catches 403 / 401 without uncaught console errors) -->
+    <div id="rbac-banner" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-amber-950 shadow-sm">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="mt-0.5 w-6 h-6 rounded-full bg-amber-200 text-amber-900 flex items-center justify-center text-xs font-bold shrink-0">!</div>
+          <div>
+            <h3 id="rbac-banner-title" class="text-sm font-semibold">Access Restricted for Current Role</h3>
+            <p id="rbac-banner-msg" class="text-xs sm:text-sm text-amber-800 mt-0.5"></p>
+          </div>
+        </div>
+        <button id="rbac-banner-close" type="button" class="text-xs font-medium text-amber-800 hover:text-amber-950 px-2 py-1 rounded hover:bg-amber-100">Dismiss</button>
+      </div>
+    </div>
+
+    <!-- Action Feedback Toast -->
+    <div id="feedback-banner" class="hidden rounded-xl border px-4 py-3 text-sm shadow-sm flex items-center justify-between gap-3">
+      <span id="feedback-banner-msg"></span>
+      <button id="feedback-banner-close" type="button" class="text-xs font-semibold opacity-75 hover:opacity-100">Close</button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: INVENTORY & CATALOG                                            -->
+    <!-- ===================================================================== -->
+    <section id="tab-inventory" class="tab-panel space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Inventory &amp; Wine Catalog</h2>
+          <p class="text-sm text-slate-500">ERPNext <code class="font-mono text-xs bg-slate-200/70 px-1.5 py-0.5 rounded">Item</code> Master valuation, stock levels, and ledger traceability.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-refresh-inventory" type="button" class="px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 shadow-sm">
+            Refresh
+          </button>
+          <button id="btn-open-csv-modal" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 shadow-sm">
+            Import CSV
+          </button>
+          <button id="btn-open-add-wine-modal" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-wine-700 hover:bg-wine-800 text-white shadow-sm">
+            + Add Wine
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Active SKUs</p>
+          <p id="kpi-inv-skus" class="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">--</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Bottles</p>
+          <p id="kpi-inv-units" class="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">--</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Cost Valuation</p>
+          <p id="kpi-inv-cost" class="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">--</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Retail Valuation</p>
+          <p id="kpi-inv-retail" class="mt-1.5 text-2xl font-bold text-emerald-700 tabular-nums">--</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm col-span-2 lg:col-span-1">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Low-Stock SKUs</p>
+          <p id="kpi-inv-lowstock" class="mt-1.5 text-2xl font-bold text-rose-600 tabular-nums">--</p>
+        </div>
+      </div>
+
+      <!-- Chart + Category Breakdown -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-semibold text-slate-800">Category Valuation: Cost vs Retail</h3>
+            <span class="text-xs text-slate-400">Source: /api/v1/reports/inventory-summary</span>
+          </div>
+          <div class="h-64 relative">
+            <canvas id="chart-inv-valuation"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-semibold text-slate-800 mb-3">Category Summary</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th class="py-2 font-medium">Category</th>
+                  <th class="py-2 font-medium text-right">SKUs</th>
+                  <th class="py-2 font-medium text-right">Units</th>
+                  <th class="py-2 font-medium text-right">Low</th>
+                </tr>
+              </thead>
+              <tbody id="inv-category-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filterable & Sortable Catalog Grid -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center gap-3">
+          <input id="inv-search" type="text" placeholder="Search SKU, wine name, or region..."
+            class="flex-1 min-w-[200px] px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-wine-500/30" />
+          <select id="inv-category-filter" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white">
+            <option value="">All Categories</option>
+            <option value="Red">Red</option>
+            <option value="White">White</option>
+            <option value="Sparkling">Sparkling</option>
+            <option value="Rose">Rose</option>
+          </select>
+          <select id="inv-sort-by" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white">
+            <option value="sku">Sort: SKU</option>
+            <option value="wine_name">Sort: Wine Name</option>
+            <option value="vintage_year">Sort: Vintage</option>
+            <option value="unit_cost">Sort: Unit Cost</option>
+            <option value="selling_price">Sort: Retail Price</option>
+            <option value="stock_qty">Sort: Stock Qty</option>
+          </select>
+          <select id="inv-sort-order" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white">
+            <option value="asc">Asc</option>
+            <option value="desc">Desc</option>
+          </select>
+          <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none">
+            <input id="inv-low-stock-only" type="checkbox" class="rounded border-slate-300 text-wine-700 focus:ring-wine-500" />
+            <span>Low Stock Only</span>
+          </label>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 font-semibold">SKU</th>
+                <th class="px-4 py-3 font-semibold">Wine &amp; Region</th>
+                <th class="px-4 py-3 font-semibold">Category</th>
+                <th class="px-4 py-3 font-semibold text-right">Vintage</th>
+                <th class="px-4 py-3 font-semibold text-right">WAC Cost</th>
+                <th class="px-4 py-3 font-semibold text-right">Retail</th>
+                <th class="px-4 py-3 font-semibold text-right">Stock / Reorder</th>
+                <th class="px-4 py-3 font-semibold text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+          </table>
+        </div>
+        <div id="catalog-footer" class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex justify-between items-center">
+          <span id="catalog-count">0 items</span>
+          <span>Click Profile to inspect stock ledger history</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: PURCHASING & INFLOW                                            -->
+    <!-- ===================================================================== -->
+    <section id="tab-purchasing" class="tab-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Purchasing &amp; Supplier Inflow</h2>
+          <p class="text-sm text-slate-500">Purchase Orders, Partial/Full GRN Receiving, and Atomic Moving Average (WAC) Costing.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-refresh-purchasing" type="button" class="px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 shadow-sm">
+            Refresh
+          </button>
+          <button id="btn-open-po-modal" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-wine-700 hover:bg-wine-800 text-white shadow-sm">
+            + Create Purchase Order
+          </button>
+        </div>
+      </div>
+
+      <!-- Purchasing KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Units Received (6m)</p>
+          <p id="kpi-pur-units" class="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">--</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Procurement Expenditure (6m)</p>
+          <p id="kpi-pur-spend" class="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">--</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Approved Suppliers</p>
+          <p id="kpi-pur-suppliers" class="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">--</p>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-semibold text-slate-800 mb-3">Monthly Procurement Expenditure &amp; Units</h3>
+          <div class="h-64 relative">
+            <canvas id="chart-pur-monthly"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-semibold text-slate-800 mb-3">Top Suppliers by Expenditure</h3>
+          <div class="h-64 relative">
+            <canvas id="chart-pur-suppliers"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Suppliers + Purchase Orders -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 bg-slate-50">
+            <h3 class="text-sm font-semibold text-slate-800">Suppliers Directory</h3>
+          </div>
+          <div id="suppliers-list" class="divide-y divide-slate-100 text-sm"></div>
+        </div>
+
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-800">Purchase Orders</h3>
+            <span class="text-xs text-slate-500">Supports partial &amp; full GRN receiving</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5 font-semibold">PO #</th>
+                  <th class="px-4 py-2.5 font-semibold">Supplier</th>
+                  <th class="px-4 py-2.5 font-semibold">Status</th>
+                  <th class="px-4 py-2.5 font-semibold">Items</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">Total Cost</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="po-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent GRNs -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-slate-800">Recent Goods Received Notes (GRNs)</h3>
+          <span class="text-xs text-slate-500">Shows atomic WAC transitions</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-2.5 font-semibold">GRN #</th>
+                <th class="px-4 py-2.5 font-semibold">PO #</th>
+                <th class="px-4 py-2.5 font-semibold">Supplier</th>
+                <th class="px-4 py-2.5 font-semibold">Received Date</th>
+                <th class="px-4 py-2.5 font-semibold">Lines</th>
+                <th class="px-4 py-2.5 font-semibold text-right">Received Cost</th>
+              </tr>
+            </thead>
+            <tbody id="grn-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: SALES POS & OUTFLOW                                            -->
+    <!-- ===================================================================== -->
+    <section id="tab-sales" class="tab-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Sales POS &amp; Stock Outflow</h2>
+          <p class="text-sm text-slate-500">Atomic stock deduction with oversell protection (<code class="font-mono text-xs bg-slate-200/70 px-1 rounded">409</code>) and idempotent refund restoration.</p>
+        </div>
+        <button id="btn-refresh-sales" type="button" class="px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 shadow-sm self-start sm:self-auto">
+          Refresh
+        </button>
+      </div>
+
+      <!-- Sales KPIs -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Units Sold (30d)</p>
+          <p id="kpi-sal-units" class="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">--</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Revenue (30d)</p>
+          <p id="kpi-sal-rev" class="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">--</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">COGS (30d)</p>
+          <p id="kpi-sal-cogs" class="mt-1.5 text-2xl font-bold text-slate-700 tabular-nums">--</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Gross Margin (30d)</p>
+          <p id="kpi-sal-margin" class="mt-1.5 text-2xl font-bold text-emerald-700 tabular-nums">--</p>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-semibold text-slate-800 mb-3">Top-Selling Wines (30d Revenue)</h3>
+          <div class="h-64 relative">
+            <canvas id="chart-sal-top"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-semibold text-slate-800 mb-3">Category Revenue Share</h3>
+          <div class="h-64 relative">
+            <canvas id="chart-sal-category"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- POS Checkout + Recent Invoices -->
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+        <!-- Create POS Invoice -->
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4 self-start">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-semibold text-slate-900">Create POS Invoice</h3>
+            <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono">POST /sales/invoices</span>
+          </div>
+          <form id="pos-form" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Customer ID</label>
+                <input id="pos-customer-id" type="text" value="CUST-WALKIN" required
+                  class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Initial Status</label>
+                <select id="pos-payment-status" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white">
+                  <option value="PAID">PAID</option>
+                  <option value="PENDING">PENDING</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-medium text-slate-700">Line Items</label>
+                <button id="btn-add-pos-line" type="button" class="text-xs font-semibold text-wine-700 hover:text-wine-900">+ Add Line</button>
+              </div>
+              <div id="pos-lines-container" class="space-y-2"></div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
+              <span class="text-sm font-medium text-slate-600">Estimated Total:</span>
+              <span id="pos-estimated-total" class="text-lg font-bold text-slate-900 tabular-nums">$0.00</span>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-wine-700 hover:bg-wine-800 text-white text-sm font-semibold shadow-sm transition">
+              Submit POS Invoice
+            </button>
+          </form>
+        </div>
+
+        <!-- Invoice List -->
+        <div class="lg:col-span-3 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-800">Sales Invoices</h3>
+            <select id="sales-status-filter" class="px-2.5 py-1 text-xs rounded border border-slate-300 bg-white">
+              <option value="">All Statuses</option>
+              <option value="PAID">PAID</option>
+              <option value="PENDING">PENDING</option>
+              <option value="REFUNDED">REFUNDED</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5 font-semibold">Invoice #</th>
+                  <th class="px-4 py-2.5 font-semibold">Customer</th>
+                  <th class="px-4 py-2.5 font-semibold">Status</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">Amount</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="invoices-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: AI INSIGHTS & MCP                                              -->
+    <!-- ===================================================================== -->
+    <section id="tab-ai-mcp" class="tab-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">AI Intelligence &amp; MCP Gateway</h2>
+          <p class="text-sm text-slate-500">Stockout-censored demand forecasting, Z-score anomaly detection, slow-mover identification, 1-click Draft POs, and JSON-RPC 2.0 MCP.</p>
+        </div>
+        <span id="ai-provider-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 self-start sm:self-auto">
+          Provider: --
+        </span>
+      </div>
+
+      <!-- Seasonal Multipliers & Forecast Runner -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Seasonal Trend Multipliers &amp; Forecast Parameters</h3>
+            <p class="text-xs text-slate-500">Adjust per-category demand multipliers (0.5x to 2.5x) and run the 30-day forecast engine.</p>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <label class="flex items-center gap-1.5">
+              <span class="text-slate-600 font-medium">Horizon (d):</span>
+              <input id="ai-horizon-days" type="number" min="1" max="90" value="30" class="w-16 px-2 py-1 rounded border border-slate-300 tabular-nums" />
+            </label>
+            <label class="flex items-center gap-1.5">
+              <span class="text-slate-600 font-medium">Lookback (d):</span>
+              <input id="ai-lookback-days" type="number" min="7" max="365" value="90" class="w-16 px-2 py-1 rounded border border-slate-300 tabular-nums" />
+            </label>
+            <button id="btn-run-forecast" type="button" class="px-4 py-2 rounded-lg bg-wine-700 hover:bg-wine-800 text-white text-xs font-semibold shadow-sm">
+              Run AI Forecast
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+          <div class="p-3 rounded-lg bg-rose-50/60 border border-rose-200/70">
+            <div class="flex justify-between text-xs font-semibold text-rose-900 mb-1">
+              <span>Red Wine</span>
+              <span id="mult-val-Red" class="tabular-nums">1.0x</span>
+            </div>
+            <input id="mult-Red" type="range" min="0.5" max="2.5" step="0.1" value="1.0" class="w-full accent-wine-700" />
+          </div>
+          <div class="p-3 rounded-lg bg-amber-50/60 border border-amber-200/70">
+            <div class="flex justify-between text-xs font-semibold text-amber-900 mb-1">
+              <span>White Wine</span>
+              <span id="mult-val-White" class="tabular-nums">1.0x</span>
+            </div>
+            <input id="mult-White" type="range" min="0.5" max="2.5" step="0.1" value="1.0" class="w-full accent-amber-600" />
+          </div>
+          <div class="p-3 rounded-lg bg-sky-50/60 border border-sky-200/70">
+            <div class="flex justify-between text-xs font-semibold text-sky-900 mb-1">
+              <span>Sparkling</span>
+              <span id="mult-val-Sparkling" class="tabular-nums">1.0x</span>
+            </div>
+            <input id="mult-Sparkling" type="range" min="0.5" max="2.5" step="0.1" value="1.0" class="w-full accent-sky-600" />
+          </div>
+          <div class="p-3 rounded-lg bg-pink-50/60 border border-pink-200/70">
+            <div class="flex justify-between text-xs font-semibold text-pink-900 mb-1">
+              <span>Ros&eacute;</span>
+              <span id="mult-val-Rose" class="tabular-nums">1.0x</span>
+            </div>
+            <input id="mult-Rose" type="range" min="0.5" max="2.5" step="0.1" value="1.0" class="w-full accent-pink-600" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Executive Narrative + Summary KPIs -->
+      <div class="bg-gradient-to-r from-slate-900 to-wine-950 text-white rounded-xl p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold uppercase tracking-wider text-wine-200">Executive AI Narrative</h3>
+          <span id="ai-generated-at" class="text-xs text-slate-400"></span>
+        </div>
+        <p id="ai-narrative" class="text-sm leading-relaxed text-slate-100">Loading AI insights...</p>
+        <div id="ai-summary-pills" class="flex flex-wrap gap-2 pt-1 text-xs"></div>
+      </div>
+
+      <!-- Stockout Alerts & Reorder Recommendations -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Stockout Alerts -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-800">Restocking &amp; Stockout-Censored Alerts</h3>
+            <span class="text-xs text-slate-500">Adjusted for zero-stock days</span>
+          </div>
+          <div id="ai-alerts-container" class="divide-y divide-slate-100"></div>
+        </div>
+
+        <!-- Reorder Recommendations with 1-Click Draft PO -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-800">Reorder Recommendations</h3>
+            <span class="text-xs text-slate-500">1-Click Draft PO Generation</span>
+          </div>
+          <div id="ai-reorder-container" class="divide-y divide-slate-100"></div>
+        </div>
+      </div>
+
+      <!-- Slow Movers & Z-Score Anomalies -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-800">Slow-Moving Wines (&gt;180d Supply)</h3>
+            <span class="text-xs text-slate-500">Tied-up cellar capital</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5">Wine</th>
+                  <th class="px-4 py-2.5 text-right">Stock</th>
+                  <th class="px-4 py-2.5 text-right">90d Sold</th>
+                  <th class="px-4 py-2.5 text-right">Supply</th>
+                  <th class="px-4 py-2.5 text-right">Capital</th>
+                </tr>
+              </thead>
+              <tbody id="ai-slow-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-800">Z-Score Sales Anomalies (&ge; 2.5&sigma;)</h3>
+            <span class="text-xs text-slate-500">90-day spike detector</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5">Wine</th>
+                  <th class="px-4 py-2.5">Date</th>
+                  <th class="px-4 py-2.5 text-right">Sold / Mean</th>
+                  <th class="px-4 py-2.5 text-right">Z-Score</th>
+                  <th class="px-4 py-2.5 text-right">Severity</th>
+                </tr>
+              </thead>
+              <tbody id="ai-anomaly-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Forecast Table -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-slate-800">30-Day SKU Demand Forecast Matrix</h3>
+          <span class="text-xs text-slate-500">Sensitive to category multipliers &amp; stockout censoring</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-2.5">SKU / Wine</th>
+                <th class="px-4 py-2.5">Category</th>
+                <th class="px-4 py-2.5 text-right">Stock</th>
+                <th class="px-4 py-2.5 text-right">90d Sold</th>
+                <th class="px-4 py-2.5 text-right">Raw / Adj Daily</th>
+                <th class="px-4 py-2.5 text-right">Mult</th>
+                <th class="px-4 py-2.5 text-right">Forecast Demand</th>
+                <th class="px-4 py-2.5 text-right">Days Supply</th>
+                <th class="px-4 py-2.5 text-right">Risk</th>
+              </tr>
+            </thead>
+            <tbody id="ai-forecast-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Interactive MCP JSON-RPC 2.0 Tester -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-base font-semibold text-slate-900">MCP JSON-RPC 2.0 Interactive Tester</h3>
+            <p class="text-xs text-slate-500">Send live Model Context Protocol calls to <code class="font-mono bg-slate-100 px-1 rounded">POST /mcp</code> using the active API key and role.</p>
+          </div>
+          <span id="mcp-status-pill" class="text-xs font-mono px-2.5 py-1 rounded bg-slate-100 text-slate-700">Ready</span>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-mcp-preset="initialize" class="mcp-preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100">initialize</button>
+          <button type="button" data-mcp-preset="tools_list" class="mcp-preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100">tools/list</button>
+          <button type="button" data-mcp-preset="resources_list" class="mcp-preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100">resources/list</button>
+          <button type="button" data-mcp-preset="search_wines" class="mcp-preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100">call: search_wines</button>
+          <button type="button" data-mcp-preset="run_forecast" class="mcp-preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100">call: run_ai_demand_forecast</button>
+          <button type="button" data-mcp-preset="read_ai_resource" class="mcp-preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100">read: wine://reports/ai-insights</button>
+          <button type="button" data-mcp-preset="create_draft_po" class="mcp-preset-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-wine-300 bg-wine-50 text-wine-900 hover:bg-wine-100">call: create_draft_purchase_order</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="space-y-2">
+            <label for="mcp-request-json" class="block text-xs font-semibold text-slate-700">JSON-RPC 2.0 Request Payload</label>
+            <textarea id="mcp-request-json" rows="10" class="w-full p-3 font-mono text-xs rounded-lg border border-slate-300 bg-slate-950 text-emerald-300 focus:outline-none focus:ring-2 focus:ring-wine-500/40"></textarea>
+            <button id="btn-send-mcp" type="button" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm">
+              Execute POST /mcp
+            </button>
+          </div>
+          <div class="space-y-2">
+            <label class="block text-xs font-semibold text-slate-700">JSON-RPC Response</label>
+            <pre id="mcp-response-json" class="w-full h-[228px] overflow-auto p-3 font-mono text-xs rounded-lg border border-slate-300 bg-slate-900 text-slate-100">{ "hint": "Click a preset or Execute POST /mcp" }</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- MODALS                                                                  -->
+  <!-- ======================================================================= -->
+
+  <!-- Item Profile Modal -->
+  <div id="modal-item-profile" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 id="profile-modal-title" class="text-base font-bold text-slate-900">Wine Profile</h3>
+          <p id="profile-modal-sub" class="text-xs text-slate-500 font-mono"></p>
+        </div>
+        <button data-close-modal="modal-item-profile" type="button" class="text-slate-500 hover:text-slate-900 text-sm font-semibold px-2 py-1">Close</button>
+      </div>
+      <div id="profile-modal-body" class="p-5 overflow-y-auto space-y-4 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- Add Wine Modal -->
+  <div id="modal-add-wine" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="text-base font-bold text-slate-900">Add Wine Item</h3>
+        <button data-close-modal="modal-add-wine" type="button" class="text-slate-500 hover:text-slate-900 text-sm font-semibold">Close</button>
+      </div>
+      <form id="add-wine-form" class="p-5 space-y-3 text-sm">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">SKU *</label>
+            <input name="sku" type="text" required placeholder="WINE-RED-099" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 font-mono text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Category *</label>
+            <select name="category" required class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white">
+              <option value="Red">Red</option>
+              <option value="White">White</option>
+              <option value="Sparkling">Sparkling</option>
+              <option value="Rose">Rose</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Wine Name *</label>
+          <input name="wineName" type="text" required placeholder="Opus One Napa Valley" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Region *</label>
+            <input name="region" type="text" required placeholder="Napa Valley" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Vintage Year *</label>
+            <input name="vintageYear" type="number" min="1900" max="2100" value="2020" required class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Unit Cost ($) *</label>
+            <input name="unitCost" type="number" step="0.01" min="0" value="45.00" required class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Selling Price ($) *</label>
+            <input name="sellingPrice" type="number" step="0.01" min="0" value="90.00" required class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Opening Stock</label>
+            <input name="stockQty" type="number" min="0" value="12" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Reorder Level</label>
+            <input name="reorderLevel" type="number" min="0" value="10" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Lead Time (Days)</label>
+            <input name="leadTimeDays" type="number" min="1" value="7" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button data-close-modal="modal-add-wine" type="button" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-wine-700 hover:bg-wine-800 text-white text-xs font-semibold">Create Wine</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CSV Import Modal -->
+  <div id="modal-csv-import" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="text-base font-bold text-slate-900">Batch CSV Wine Import</h3>
+        <button data-close-modal="modal-csv-import" type="button" class="text-slate-500 hover:text-slate-900 text-sm font-semibold">Close</button>
+      </div>
+      <form id="csv-import-form" class="p-5 space-y-3 text-sm">
+        <p class="text-xs text-slate-600">
+          Upload a <code class="font-mono bg-slate-100 px-1 rounded">.csv</code> file or paste CSV content below. Formula-injection prefixes (<code class="font-mono">= + - @</code>) are sanitized or blocked.
+        </p>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">CSV File (optional if pasting below)</label>
+          <input id="csv-file-input" type="file" accept=".csv,text/csv" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-wine-50 file:text-wine-800 hover:file:bg-wine-100" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-medium text-slate-700">Or Paste CSV Content</label>
+            <button id="btn-load-sample-csv" type="button" class="text-xs text-wine-700 hover:underline font-medium">Insert Sample CSV</button>
+          </div>
+          <textarea id="csv-text-input" rows="5" placeholder="sku,wine_name,vintage_year,region,category,unit_cost,selling_price,stock_qty,reorder_level,lead_time_days"
+            class="w-full p-2.5 font-mono text-xs rounded-lg border border-slate-300"></textarea>
+        </div>
+        <div id="csv-result-box" class="hidden p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono whitespace-pre-wrap"></div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button data-close-modal="modal-csv-import" type="button" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium">Close</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-wine-700 hover:bg-wine-800 text-white text-xs font-semibold">Run CSV Import</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create PO Modal -->
+  <div id="modal-create-po" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="text-base font-bold text-slate-900">Create Purchase Order</h3>
+        <button data-close-modal="modal-create-po" type="button" class="text-slate-500 hover:text-slate-900 text-sm font-semibold">Close</button>
+      </div>
+      <form id="create-po-form" class="p-5 space-y-3 text-sm">
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <label class="block text-xs font-medium text-slate-700 mb-1">Supplier *</label>
+            <select id="po-supplier-select" required class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Status</label>
+            <select id="po-status-select" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white">
+              <option value="SUBMITTED">SUBMITTED</option>
+              <option value="DRAFT">DRAFT</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Expected Date</label>
+            <input id="po-expected-date" type="date" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+            <input id="po-notes" type="text" placeholder="Restock order" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-medium text-slate-700">PO Line Items</label>
+            <button id="btn-add-po-line" type="button" class="text-xs font-semibold text-wine-700 hover:text-wine-900">+ Add Line</button>
+          </div>
+          <div id="po-lines-container" class="space-y-2 max-h-48 overflow-y-auto"></div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button data-close-modal="modal-create-po" type="button" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-wine-700 hover:bg-wine-800 text-white text-xs font-semibold">Create PO</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Receive GRN Modal -->
+  <div id="modal-receive-grn" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 id="grn-modal-title" class="text-base font-bold text-slate-900">Receive Goods (GRN)</h3>
+          <p id="grn-modal-sub" class="text-xs text-slate-500">Partial or full receipt updates stock &amp; Moving Average (WAC) atomically.</p>
+        </div>
+        <button data-close-modal="modal-receive-grn" type="button" class="text-slate-500 hover:text-slate-900 text-sm font-semibold">Close</button>
+      </div>
+      <form id="receive-grn-form" class="p-5 space-y-3 text-sm">
+        <input id="grn-po-id" type="hidden" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Received Date</label>
+            <input id="grn-received-date" type="date" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+            <input id="grn-notes" type="text" placeholder="Cellar intake verified" class="w-full px-3 py-1.5 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+        <div id="grn-lines-container" class="space-y-2 max-h-64 overflow-y-auto"></div>
+        <div id="grn-result-box" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-mono whitespace-pre-wrap text-emerald-950"></div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button data-close-modal="modal-receive-grn" type="button" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium">Close</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Post GRN Receipt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sales Invoice Detail Modal -->
+  <div id="modal-invoice-detail" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 id="inv-detail-title" class="text-base font-bold text-slate-900">Sales Receipt</h3>
+        <button data-close-modal="modal-invoice-detail" type="button" class="text-slate-500 hover:text-slate-900 text-sm font-semibold">Close</button>
+      </div>
+      <div id="inv-detail-body" class="p-5 space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const state = {
+        activeTab: 'inventory',
+        apiKey: 'wine-demo-key-2026',
+        role: 'ADMIN',
+        catalogCache: [],
+        suppliersCache: [],
+        ordersCache: [],
+        charts: {}
+      };
+
+      const MCP_PRESETS = {
+        initialize: {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: {}
+        },
+        tools_list: {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/list',
+          params: {}
+        },
+        resources_list: {
+          jsonrpc: '2.0',
+          id: 3,
+          method: 'resources/list',
+          params: {}
+        },
+        search_wines: {
+          jsonrpc: '2.0',
+          id: 4,
+          method: 'tools/call',
+          params: {
+            name: 'search_wines',
+            arguments: { lowStockOnly: true, limit: 10 }
+          }
+        },
+        run_forecast: {
+          jsonrpc: '2.0',
+          id: 5,
+          method: 'tools/call',
+          params: {
+            name: 'run_ai_demand_forecast',
+            arguments: {
+              horizonDays: 30,
+              lookbackDays: 90,
+              seasonalMultipliers: { Red: 1.3, White: 1.0, Sparkling: 1.5, Rose: 1.0 }
+            }
+          }
+        },
+        read_ai_resource: {
+          jsonrpc: '2.0',
+          id: 6,
+          method: 'resources/read',
+          params: { uri: 'wine://reports/ai-insights' }
+        },
+        create_draft_po: {
+          jsonrpc: '2.0',
+          id: 7,
+          method: 'tools/call',
+          params: {
+            name: 'create_draft_purchase_order',
+            arguments: {
+              supplierId: 1,
+              idempotencyKey: 'ui-mcp-demo-001',
+              notes: 'Created from VintnerOS MCP Tester',
+              items: [{ sku: 'WINE-RED-001', orderedQty: 24 }]
+            }
+          }
+        }
+      };
+
+      function escapeHtml(val) {
+        if (val === null || val === undefined) return '';
+        return String(val)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function fmtMoney(val) {
+        const n = Number(val ?? 0);
+        return Number.isFinite(n) ? '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '$0.00';
+      }
+
+      function fmtNum(val) {
+        const n = Number(val ?? 0);
+        return Number.isFinite(n) ? n.toLocaleString('en-US') : '0';
+      }
+
+      function showRbacBanner(title, msg) {
+        const el = document.getElementById('rbac-banner');
+        document.getElementById('rbac-banner-title').textContent = title;
+        document.getElementById('rbac-banner-msg').textContent = msg;
+        el.classList.remove('hidden');
+      }
+
+      function hideRbacBanner() {
+        document.getElementById('rbac-banner').classList.add('hidden');
+      }
+
+      function showFeedback(msg, isError = false) {
+        const el = document.getElementById('feedback-banner');
+        const txt = document.getElementById('feedback-banner-msg');
+        txt.textContent = msg;
+        el.className = isError
+          ? 'rounded-xl border border-rose-300 bg-rose-50 text-rose-900 px-4 py-3 text-sm shadow-sm flex items-center justify-between gap-3'
+          : 'rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 px-4 py-3 text-sm shadow-sm flex items-center justify-between gap-3';
+        el.classList.remove('hidden');
+      }
+
+      function hideFeedback() {
+        document.getElementById('feedback-banner').classList.add('hidden');
+      }
+
+      async function apiFetch(path, options = {}) {
+        const headers = Object.assign(
+          {
+            'x-api-key': state.apiKey,
+            'x-user-role': state.role
+          },
+          options.headers || {}
+        );
+        if (options.body && !(options.body instanceof FormData) && !headers['Content-Type']) {
+          headers['Content-Type'] = 'application/json';
+        }
+        try {
+          const res = await fetch(path, Object.assign({}, options, { headers }));
+          let data = null;
+          const ct = res.headers.get('content-type') || '';
+          if (ct.includes('application/json')) {
+            data = await res.json();
+          } else {
+            const text = await res.text();
+            try { data = JSON.parse(text); } catch { data = { message: text }; }
+          }
+
+          if (res.status === 403) {
+            const msg = (data && data.message)
+              ? `${data.message} (Role: ${state.role}, Endpoint: ${path})`
+              : `Role ${state.role} does not have permission to access ${path} (HTTP 403).`;
+            showRbacBanner('RBAC Permission Denied (HTTP 403)', msg);
+            return { ok: false, status: 403, rbacBlocked: true, data };
+          }
+          if (res.status === 401) {
+            showRbacBanner('Authentication Failed (HTTP 401)', 'Verify x-api-key matches server API_KEY (default: wine-demo-key-2026).');
+            return { ok: false, status: 401, rbacBlocked: false, data };
+          }
+          if (!res.ok) {
+            const errMsg = (data && data.message)
+              ? (Array.isArray(data.message) ? data.message.join('; ') : String(data.message))
+              : `Request failed with status ${res.status}`;
+            return { ok: false, status: res.status, rbacBlocked: false, error: errMsg, data };
+          }
+          return { ok: true, status: res.status, rbacBlocked: false, data };
+        } catch (_networkErr) {
+          return { ok: false, status: 0, rbacBlocked: false, error: 'Network error communicating with sidecar.' };
+        }
+      }
+
+      function destroyChart(key) {
+        if (state.charts[key]) {
+          state.charts[key].destroy();
+          delete state.charts[key];
+        }
+      }
+
+      function renderChart(key, canvasId, config) {
+        if (typeof Chart === 'undefined') return;
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        destroyChart(key);
+        state.charts[key] = new Chart(canvas.getContext('2d'), config);
+      }
+
+      function badgeStatus(status) {
+        const map = {
+          COMPLETED: 'bg-emerald-100 text-emerald-800',
+          PAID: 'bg-emerald-100 text-emerald-800',
+          PARTIALLY_RECEIVED: 'bg-amber-100 text-amber-800',
+          PENDING: 'bg-amber-100 text-amber-800',
+          SUBMITTED: 'bg-sky-100 text-sky-800',
+          DRAFT: 'bg-slate-200 text-slate-800',
+          REFUNDED: 'bg-rose-100 text-rose-800',
+          CANCELLED: 'bg-rose-100 text-rose-800',
+          CRITICAL: 'bg-rose-600 text-white',
+          HIGH: 'bg-amber-500 text-white',
+          MEDIUM: 'bg-sky-100 text-sky-800',
+          LOW: 'bg-emerald-100 text-emerald-800'
+        };
+        const cls = map[status] || 'bg-slate-100 text-slate-700';
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${cls}">${escapeHtml(status)}</span>`;
+      }
+
+      async function checkHealth() {
+        const pill = document.getElementById('health-pill');
+        try {
+          const res = await fetch('/health');
+          const data = await res.json();
+          if (res.ok && data.status === 'ok') {
+            pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-950/90 text-emerald-300 border border-emerald-700/60';
+            pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Healthy &middot; ${escapeHtml(data.mode || 'local')}</span>`;
+            return;
+          }
+        } catch (_e) {}
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-950 text-rose-300 border border-rose-700';
+        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span><span>Offline</span>`;
+      }
+
+      // -----------------------------------------------------------------------
+      // TAB 1: INVENTORY & CATALOG
+      // -----------------------------------------------------------------------
+      async function loadInventoryTab() {
+        hideRbacBanner();
+        const search = document.getElementById('inv-search').value.trim();
+        const category = document.getElementById('inv-category-filter').value;
+        const sortBy = document.getElementById('inv-sort-by').value;
+        const sortOrder = document.getElementById('inv-sort-order').value;
+        const lowStockOnly = document.getElementById('inv-low-stock-only').checked ? 'true' : 'false';
+
+        const params = new URLSearchParams({
+          lowStockOnly,
+          activeOnly: 'true',
+          sortBy,
+          sortOrder,
+          limit: '100',
+          offset: '0'
+        });
+        if (search) params.set('search', search);
+        if (category) params.set('category', category);
+
+        const [sumRes, itemsRes] = await Promise.all([
+          apiFetch('/api/v1/reports/inventory-summary'),
+          apiFetch(`/api/v1/items?${params.toString()}`)
+        ]);
+
+        if (sumRes.ok) {
+          const s = sumRes.data;
+          document.getElementById('kpi-inv-skus').textContent = fmtNum(s.totalActiveSkus);
+          document.getElementById('kpi-inv-units').textContent = fmtNum(s.totalUnits);
+          document.getElementById('kpi-inv-cost').textContent = fmtMoney(s.totalCostValuation);
+          document.getElementById('kpi-inv-retail').textContent = fmtMoney(s.totalRetailValuation);
+          document.getElementById('kpi-inv-lowstock').textContent = fmtNum(s.lowStockSkusCount);
+
+          const cats = Array.isArray(s.byCategory) ? s.byCategory : [];
+          document.getElementById('inv-category-tbody').innerHTML = cats.map(c => `
+            <tr>
+              <td class="py-2 font-semibold text-slate-800">${escapeHtml(c.category)}</td>
+              <td class="py-2 text-right">${fmtNum(c.skuCount)}</td>
+              <td class="py-2 text-right">${fmtNum(c.totalUnits)}</td>
+              <td class="py-2 text-right font-semibold ${Number(c.lowStockCount) > 0 ? 'text-rose-600' : 'text-slate-500'}">${fmtNum(c.lowStockCount)}</td>
+            </tr>
+          `).join('') || '<tr><td colspan="4" class="py-4 text-center text-slate-400">No categories</td></tr>';
+
+          renderChart('invValuation', 'chart-inv-valuation', {
+            type: 'bar',
+            data: {
+              labels: cats.map(c => c.category),
+              datasets: [
+                {
+                  label: 'Cost Valuation ($)',
+                  data: cats.map(c => Number(c.costValuation || 0)),
+                  backgroundColor: '#6b1b34',
+                  borderRadius: 6
+                },
+                {
+                  label: 'Retail Valuation ($)',
+                  data: cats.map(c => Number(c.retailValuation || 0)),
+                  backgroundColor: '#059669',
+                  borderRadius: 6
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { position: 'top' } },
+              scales: { y: { beginAtZero: true } }
+            }
+          });
+        }
+
+        if (itemsRes.ok) {
+          const items = itemsRes.data.items || [];
+          state.catalogCache = items;
+          document.getElementById('catalog-count').textContent = `Showing ${items.length} of ${fmtNum(itemsRes.data.total)} wines`;
+          document.getElementById('catalog-tbody').innerHTML = items.map(w => `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-800">${escapeHtml(w.sku)}</td>
+              <td class="px-4 py-3">
+                <div class="font-semibold text-slate-900">${escapeHtml(w.wineName)}</div>
+                <div class="text-xs text-slate-500">${escapeHtml(w.region)}</div>
+              </td>
+              <td class="px-4 py-3">
+                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-medium">${escapeHtml(w.category)}</span>
+              </td>
+              <td class="px-4 py-3 text-right">${escapeHtml(w.vintageYear)}</td>
+              <td class="px-4 py-3 text-right">${fmtMoney(w.unitCost)}</td>
+              <td class="px-4 py-3 text-right font-medium text-slate-900">${fmtMoney(w.sellingPrice)}</td>
+              <td class="px-4 py-3 text-right">
+                <span class="font-bold ${w.isLowStock ? 'text-rose-600' : 'text-slate-900'}">${fmtNum(w.stockQty)}</span>
+                <span class="text-xs text-slate-400"> / ${fmtNum(w.reorderLevel)}</span>
+                ${w.isLowStock ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">LOW</span>' : ''}
+              </td>
+              <td class="px-4 py-3 text-right">
+                <button type="button" data-sku-profile="${escapeHtml(w.sku)}" class="btn-profile px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700">
+                  Profile
+                </button>
+              </td>
+            </tr>
+          `).join('') || '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No wines match current filters.</td></tr>';
+        }
+      }
+
+      async function openItemProfile(sku) {
+        const res = await apiFetch(`/api/v1/items/${encodeURIComponent(sku)}`);
+        if (!res.ok) {
+          if (!res.rbacBlocked) showFeedback(res.error || 'Could not load wine profile.', true);
+          return;
+        }
+        const w = res.data;
+        document.getElementById('profile-modal-title').textContent = w.wineName || sku;
+        document.getElementById('profile-modal-sub').textContent = `${w.sku} • ${w.category} • ${w.region} (${w.vintageYear})`;
+        const ledger = Array.isArray(w.recentLedger) ? w.recentLedger : [];
+        const ledgerRows = ledger.map(e => {
+          const vType = e.voucherType ?? e.voucher_type ?? '';
+          const vNo = e.voucherNo ?? e.voucher_no ?? '';
+          const delta = Number(e.qtyDelta ?? e.qty_delta ?? 0);
+          const after = e.qtyAfter ?? e.qty_after ?? 0;
+          const valRate = e.valuationRateAfter ?? e.valuation_rate_after ?? e.unitCost ?? e.unit_cost ?? 0;
+          const dt = (e.postingAt ?? e.posting_at ?? '').slice(0, 19).replace('T', ' ');
+          return `
+            <tr>
+              <td class="px-3 py-2 font-mono text-[11px]">${escapeHtml(dt)}</td>
+              <td class="px-3 py-2 text-xs font-medium">${escapeHtml(vType)}</td>
+              <td class="px-3 py-2 font-mono text-xs">${escapeHtml(vNo)}</td>
+              <td class="px-3 py-2 text-right font-semibold ${delta >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${delta >= 0 ? '+' + delta : delta}</td>
+              <td class="px-3 py-2 text-right">${fmtNum(after)}</td>
+              <td class="px-3 py-2 text-right">${fmtMoney(valRate)}</td>
+            </tr>
+          `;
+        }).join('');
+
+        document.getElementById('profile-modal-body').innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <div class="text-xs text-slate-500">Current Stock</div>
+              <div class="text-lg font-bold tabular-nums">${fmtNum(w.stockQty)} btl</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <div class="text-xs text-slate-500">WAC Unit Cost</div>
+              <div class="text-lg font-bold tabular-nums">${fmtMoney(w.unitCost)}</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <div class="text-xs text-slate-500">Selling Price</div>
+              <div class="text-lg font-bold text-emerald-700 tabular-nums">${fmtMoney(w.sellingPrice)}</div>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <div class="text-xs text-slate-500">Reorder / Lead</div>
+              <div class="text-lg font-bold tabular-nums">${fmtNum(w.reorderLevel)} / ${fmtNum(w.leadTimeDays)}d</div>
+            </div>
+          </div>
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Recent Stock Ledger Entries</h4>
+            <div class="border border-slate-200 rounded-lg overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <tr>
+                    <th class="px-3 py-2">Timestamp</th>
+                    <th class="px-3 py-2">Voucher Type</th>
+                    <th class="px-3 py-2">Voucher #</th>
+                    <th class="px-3 py-2 text-right">Delta</th>
+                    <th class="px-3 py-2 text-right">Balance</th>
+                    <th class="px-3 py-2 text-right">WAC After</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  ${ledgerRows || '<tr><td colspan="6" class="px-3 py-4 text-center text-slate-400">No ledger entries yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        document.getElementById('modal-item-profile').classList.remove('hidden');
+      }
+
+      // -----------------------------------------------------------------------
+      // TAB 2: PURCHASING & INFLOW
+      // -----------------------------------------------------------------------
+      async function ensureCatalogLoaded() {
+        if (state.catalogCache.length > 0) return;
+        const res = await apiFetch('/api/v1/items?limit=100&activeOnly=true');
+        if (res.ok) state.catalogCache = res.data.items || [];
+      }
+
+      async function loadPurchasingTab() {
+        hideRbacBanner();
+        await ensureCatalogLoaded();
+
+        const [inflowRes, supRes, poRes, grnRes] = await Promise.all([
+          apiFetch('/api/v1/reports/supplier-inflow?months=6'),
+          apiFetch('/api/v1/purchasing/suppliers'),
+          apiFetch('/api/v1/purchasing/orders?limit=50'),
+          apiFetch('/api/v1/purchasing/receipts?limit=25')
+        ]);
+
+        if (inflowRes.rbacBlocked || supRes.rbacBlocked || poRes.rbacBlocked) {
+          document.getElementById('kpi-pur-units').textContent = '--';
+          document.getElementById('kpi-pur-spend').textContent = '--';
+          document.getElementById('kpi-pur-suppliers').textContent = '--';
+          document.getElementById('suppliers-list').innerHTML = '<div class="p-4 text-xs text-slate-400">Restricted for current role.</div>';
+          document.getElementById('po-tbody').innerHTML = '<tr><td colspan="6" class="p-4 text-center text-xs text-slate-400">Restricted for current role.</td></tr>';
+          document.getElementById('grn-tbody').innerHTML = '<tr><td colspan="6" class="p-4 text-center text-xs text-slate-400">Restricted for current role.</td></tr>';
+          destroyChart('purMonthly');
+          destroyChart('purSuppliers');
+          return;
+        }
+
+        if (inflowRes.ok) {
+          const r = inflowRes.data;
+          document.getElementById('kpi-pur-units').textContent = fmtNum(r.totalUnitsReceived);
+          document.getElementById('kpi-pur-spend').textContent = fmtMoney(r.totalExpenditure);
+
+          const monthly = r.monthlyVolume || [];
+          renderChart('purMonthly', 'chart-pur-monthly', {
+            type: 'bar',
+            data: {
+              labels: monthly.map(m => m.month),
+              datasets: [
+                {
+                  label: 'Expenditure ($)',
+                  data: monthly.map(m => Number(m.totalExpenditure || 0)),
+                  backgroundColor: '#7e1c39',
+                  borderRadius: 6,
+                  yAxisID: 'y'
+                },
+                {
+                  label: 'Units Received',
+                  data: monthly.map(m => Number(m.totalUnitsReceived || 0)),
+                  type: 'line',
+                  borderColor: '#0284c7',
+                  backgroundColor: '#0284c7',
+                  tension: 0.25,
+                  yAxisID: 'y1'
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                y: { beginAtZero: true, position: 'left' },
+                y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } }
+              }
+            }
+          });
+
+          const topSup = r.topSuppliers || [];
+          renderChart('purSuppliers', 'chart-pur-suppliers', {
+            type: 'bar',
+            data: {
+              labels: topSup.map(s => s.supplierName),
+              datasets: [{
+                label: 'Expenditure ($)',
+                data: topSup.map(s => Number(s.totalExpenditure || 0)),
+                backgroundColor: ['#7e1c39', '#0f766e', '#0369a1', '#b45309'],
+                borderRadius: 6
+              }]
+            },
+            options: {
+              indexAxis: 'y',
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: { x: { beginAtZero: true } }
+            }
+          });
+        }
+
+        if (supRes.ok) {
+          const sups = supRes.data.suppliers || [];
+          state.suppliersCache = sups;
+          document.getElementById('kpi-pur-suppliers').textContent = fmtNum(sups.length);
+          document.getElementById('suppliers-list').innerHTML = sups.map(s => `
+            <div class="p-3.5 flex items-center justify-between gap-2">
+              <div>
+                <div class="font-semibold text-slate-900">${escapeHtml(s.supplierName)}</div>
+                <div class="text-xs text-slate-500 font-mono">${escapeHtml(s.supplierCode)} ${s.contactEmail ? '• ' + escapeHtml(s.contactEmail) : ''}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-medium shrink-0">${fmtNum(s.defaultLeadTimeDays)}d lead</span>
+            </div>
+          `).join('') || '<div class="p-4 text-xs text-slate-400">No suppliers</div>';
+        }
+
+        if (poRes.ok) {
+          const orders = poRes.data.orders || [];
+          state.ordersCache = orders;
+          document.getElementById('po-tbody').innerHTML = orders.map(po => {
+            const itemsSummary = (po.items || []).map(i => `${i.sku} (${i.receivedQty}/${i.orderedQty})`).join(', ');
+            const canReceive = po.status !== 'COMPLETED' && po.status !== 'CANCELLED';
+            return `
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-900">${escapeHtml(po.poNumber)}</td>
+                <td class="px-4 py-3 text-xs">${escapeHtml(po.supplierName || ('Supplier #' + po.supplierId))}</td>
+                <td class="px-4 py-3">${badgeStatus(po.status)}</td>
+                <td class="px-4 py-3 text-xs text-slate-600 max-w-xs truncate" title="${escapeHtml(itemsSummary)}">${escapeHtml(itemsSummary)}</td>
+                <td class="px-4 py-3 text-right font-medium">${fmtMoney(po.totalCost)}</td>
+                <td class="px-4 py-3 text-right">
+                  ${canReceive
+                    ? `<button type="button" data-receive-po="${po.id}" class="btn-receive-grn px-2.5 py-1 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Receive GRN</button>`
+                    : '<span class="text-xs text-slate-400">Closed</span>'}
+                </td>
+              </tr>
+            `;
+          }).join('') || '<tr><td colspan="6" class="p-6 text-center text-slate-400">No purchase orders found.</td></tr>';
+        }
+
+        if (grnRes.ok) {
+          const receipts = grnRes.data.receipts || [];
+          document.getElementById('grn-tbody').innerHTML = receipts.map(g => {
+            const lines = (g.items || []).map(l => `${l.sku} x${l.receivedQty} (WAC ${Number(l.wacBefore).toFixed(2)}→${Number(l.wacAfter).toFixed(2)})`).join('; ');
+            return `
+              <tr>
+                <td class="px-4 py-2.5 font-mono text-xs font-semibold">${escapeHtml(g.grnNumber)}</td>
+                <td class="px-4 py-2.5 font-mono text-xs">${escapeHtml(g.poNumber || ('PO #' + g.purchaseOrderId))}</td>
+                <td class="px-4 py-2.5 text-xs">${escapeHtml(g.supplierName || ('Supplier #' + g.supplierId))}</td>
+                <td class="px-4 py-2.5 text-xs">${escapeHtml((g.receivedDate || '').slice(0, 10))}</td>
+                <td class="px-4 py-2.5 text-xs text-slate-600">${escapeHtml(lines)}</td>
+                <td class="px-4 py-2.5 text-right font-medium">${fmtMoney(g.totalReceivedCost)}</td>
+              </tr>
+            `;
+          }).join('') || '<tr><td colspan="6" class="p-6 text-center text-slate-400">No goods received notes yet.</td></tr>';
+        }
+      }
+
+      function addPoLineRow() {
+        const container = document.getElementById('po-lines-container');
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-2 items-center po-line-row';
+        const options = state.catalogCache.map(w =>
+          `<option value="${escapeHtml(w.sku)}" data-cost="${Number(w.unitCost)}">${escapeHtml(w.sku)} — ${escapeHtml(w.wineName)}</option>`
+        ).join('');
+        const defaultCost = state.catalogCache[0] ? Number(state.catalogCache[0].unitCost).toFixed(2) : '0.00';
+        row.innerHTML = `
+          <select class="po-line-sku col-span-6 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white">${options}</select>
+          <input type="number" min="1" value="12" class="po-line-qty col-span-2 px-2 py-1.5 text-xs rounded-lg border border-slate-300" placeholder="Qty" required />
+          <input type="number" min="0" step="0.01" value="${defaultCost}" class="po-line-cost col-span-3 px-2 py-1.5 text-xs rounded-lg border border-slate-300" placeholder="Unit $" />
+          <button type="button" class="col-span-1 text-rose-600 hover:text-rose-800 text-xs font-bold remove-line-btn">&times;</button>
+        `;
+        row.querySelector('.po-line-sku').addEventListener('change', (e) => {
+          const opt = e.target.selectedOptions[0];
+          if (opt && opt.dataset.cost) row.querySelector('.po-line-cost').value = Number(opt.dataset.cost).toFixed(2);
+        });
+        row.querySelector('.remove-line-btn').addEventListener('click', () => {
+          if (container.querySelectorAll('.po-line-row').length > 1) row.remove();
+        });
+        container.appendChild(row);
+      }
+
+      function openReceiveGrnModal(poId) {
+        const po = state.ordersCache.find(o => Number(o.id) === Number(poId));
+        if (!po) return;
+        document.getElementById('grn-po-id').value = po.id;
+        document.getElementById('grn-modal-title').textContent = `Receive GRN for ${po.poNumber}`;
+        document.getElementById('grn-modal-sub').textContent = `Supplier: ${po.supplierName || po.supplierId} • Current PO Status: ${po.status}`;
+        document.getElementById('grn-received-date').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('grn-result-box').classList.add('hidden');
+
+        const remainingLines = (po.items || []).filter(i => Number(i.orderedQty) - Number(i.receivedQty) > 0);
+        const container = document.getElementById('grn-lines-container');
+        container.innerHTML = remainingLines.map(i => {
+          const rem = Number(i.orderedQty) - Number(i.receivedQty);
+          return `
+            <div class="grid grid-cols-12 gap-2 items-center p-2.5 rounded-lg bg-slate-50 border border-slate-200 grn-line-row" data-sku="${escapeHtml(i.sku)}">
+              <div class="col-span-5">
+                <div class="font-mono text-xs font-semibold text-slate-900">${escapeHtml(i.sku)}</div>
+                <div class="text-[11px] text-slate-500">Ordered ${i.orderedQty} • Received ${i.receivedQty} • Remaining ${rem}</div>
+              </div>
+              <div class="col-span-3">
+                <label class="block text-[10px] text-slate-500">Receive Qty (0-${rem})</label>
+                <input type="number" min="0" max="${rem}" value="${rem}" class="grn-line-qty w-full px-2 py-1 text-xs rounded border border-slate-300 bg-white" />
+              </div>
+              <div class="col-span-4">
+                <label class="block text-[10px] text-slate-500">Unit Cost ($)</label>
+                <input type="number" min="0" step="0.01" value="${Number(i.unitCost).toFixed(2)}" class="grn-line-cost w-full px-2 py-1 text-xs rounded border border-slate-300 bg-white" />
+              </div>
+            </div>
+          `;
+        }).join('') || '<div class="text-xs text-slate-500">All lines are already fully received.</div>';
+
+        document.getElementById('modal-receive-grn').classList.remove('hidden');
+      }
+
+      // -----------------------------------------------------------------------
+      // TAB 3: SALES POS & OUTFLOW
+      // -----------------------------------------------------------------------
+      async function loadSalesTab() {
+        hideRbacBanner();
+        await ensureCatalogLoaded();
+        if (document.getElementById('pos-lines-container').children.length === 0 && state.catalogCache.length > 0) {
+          addPosLineRow();
+        }
+
+        const statusFilter = document.getElementById('sales-status-filter').value;
+        const q = new URLSearchParams({ limit: '50' });
+        if (statusFilter) q.set('paymentStatus', statusFilter);
+
+        const [reportRes, invRes] = await Promise.all([
+          apiFetch('/api/v1/reports/daily-sales?days=30'),
+          apiFetch(`/api/v1/sales/invoices?${q.toString()}`)
+        ]);
+
+        if (reportRes.rbacBlocked || invRes.rbacBlocked) {
+          document.getElementById('kpi-sal-units').textContent = '--';
+          document.getElementById('kpi-sal-rev').textContent = '--';
+          document.getElementById('kpi-sal-cogs').textContent = '--';
+          document.getElementById('kpi-sal-margin').textContent = '--';
+          document.getElementById('invoices-tbody').innerHTML = '<tr><td colspan="5" class="p-4 text-center text-xs text-slate-400">Restricted for current role.</td></tr>';
+          destroyChart('salTop');
+          destroyChart('salCategory');
+          return;
+        }
+
+        if (reportRes.ok) {
+          const r = reportRes.data;
+          document.getElementById('kpi-sal-units').textContent = fmtNum(r.totalUnitsSold);
+          document.getElementById('kpi-sal-rev').textContent = fmtMoney(r.totalRevenue);
+          document.getElementById('kpi-sal-cogs').textContent = fmtMoney(r.totalCogs);
+          document.getElementById('kpi-sal-margin').textContent = fmtMoney(r.grossMargin);
+
+          const top = (r.topSellingWines || []).slice(0, 7);
+          renderChart('salTop', 'chart-sal-top', {
+            type: 'bar',
+            data: {
+              labels: top.map(w => w.wineName),
+              datasets: [{
+                label: 'Revenue ($)',
+                data: top.map(w => Number(w.revenue || 0)),
+                backgroundColor: '#981f41',
+                borderRadius: 6
+              }]
+            },
+            options: {
+              indexAxis: 'y',
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: { x: { beginAtZero: true } }
+            }
+          });
+
+          const byCat = r.revenueByCategory || [];
+          renderChart('salCategory', 'chart-sal-category', {
+            type: 'doughnut',
+            data: {
+              labels: byCat.map(c => `${c.category} (${Number(c.revenueSharePct || 0).toFixed(1)}%)`),
+              datasets: [{
+                data: byCat.map(c => Number(c.revenue || 0)),
+                backgroundColor: ['#981f41', '#f59e0b', '#0284c7', '#ec4899']
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { position: 'bottom' } }
+            }
+          });
+        }
+
+        if (invRes.ok) {
+          const invoices = invRes.data.invoices || [];
+          document.getElementById('invoices-tbody').innerHTML = invoices.map(inv => `
+            <tr class="hover:bg-slate-50/70">
+              <td class="px-4 py-2.5 font-mono text-xs font-semibold text-slate-900">${escapeHtml(inv.invoiceNumber)}</td>
+              <td class="px-4 py-2.5 text-xs">${escapeHtml(inv.customerId)}</td>
+              <td class="px-4 py-2.5">${badgeStatus(inv.paymentStatus)}</td>
+              <td class="px-4 py-2.5 text-right font-medium">${fmtMoney(inv.totalAmount)}</td>
+              <td class="px-4 py-2.5 text-right space-x-1 whitespace-nowrap">
+                <button type="button" data-view-inv="${inv.id}" class="btn-view-inv px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-medium">View</button>
+                ${inv.paymentStatus === 'PENDING'
+                  ? `<button type="button" data-inv-id="${inv.id}" data-next-status="PAID" class="btn-inv-status px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">Mark PAID</button>`
+                  : ''}
+                ${inv.paymentStatus !== 'REFUNDED'
+                  ? `<button type="button" data-inv-id="${inv.id}" data-next-status="REFUNDED" class="btn-inv-status px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold">REFUND</button>`
+                  : ''}
+              </td>
+            </tr>
+          `).join('') || '<tr><td colspan="5" class="p-6 text-center text-slate-400">No invoices found.</td></tr>';
+        }
+      }
+
+      function addPosLineRow() {
+        const container = document.getElementById('pos-lines-container');
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-2 items-center pos-line-row';
+        const options = state.catalogCache.map(w =>
+          `<option value="${escapeHtml(w.sku)}" data-price="${Number(w.sellingPrice)}">${escapeHtml(w.sku)} (stk:${w.stockQty}, $${Number(w.sellingPrice).toFixed(0)})</option>`
+        ).join('');
+        const defaultPrice = state.catalogCache[0] ? Number(state.catalogCache[0].sellingPrice).toFixed(2) : '0.00';
+        row.innerHTML = `
+          <select class="pos-line-sku col-span-6 px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white">${options}</select>
+          <input type="number" min="1" value="1" class="pos-line-qty col-span-2 px-2 py-1.5 text-xs rounded-lg border border-slate-300" required />
+          <input type="number" min="0" step="0.01" value="${defaultPrice}" class="pos-line-price col-span-3 px-2 py-1.5 text-xs rounded-lg border border-slate-300" />
+          <button type="button" class="col-span-1 text-rose-600 hover:text-rose-800 text-xs font-bold remove-pos-line">&times;</button>
+        `;
+        row.querySelector('.pos-line-sku').addEventListener('change', (e) => {
+          const opt = e.target.selectedOptions[0];
+          if (opt && opt.dataset.price) row.querySelector('.pos-line-price').value = Number(opt.dataset.price).toFixed(2);
+          recalcPosTotal();
+        });
+        row.querySelector('.pos-line-qty').addEventListener('input', recalcPosTotal);
+        row.querySelector('.pos-line-price').addEventListener('input', recalcPosTotal);
+        row.querySelector('.remove-pos-line').addEventListener('click', () => {
+          if (container.querySelectorAll('.pos-line-row').length > 1) {
+            row.remove();
+            recalcPosTotal();
+          }
+        });
+        container.appendChild(row);
+        recalcPosTotal();
+      }
+
+      function recalcPosTotal() {
+        let total = 0;
+        document.querySelectorAll('.pos-line-row').forEach(r => {
+          const qty = Number(r.querySelector('.pos-line-qty').value || 0);
+          const price = Number(r.querySelector('.pos-line-price').value || 0);
+          if (Number.isFinite(qty) && Number.isFinite(price)) total += qty * price;
+        });
+        document.getElementById('pos-estimated-total').textContent = fmtMoney(total);
+      }
+
+      // -----------------------------------------------------------------------
+      // TAB 4: AI INSIGHTS & MCP
+      // -----------------------------------------------------------------------
+      function getAiMultipliers() {
+        return {
+          Red: Number(document.getElementById('mult-Red').value),
+          White: Number(document.getElementById('mult-White').value),
+          Sparkling: Number(document.getElementById('mult-Sparkling').value),
+          Rose: Number(document.getElementById('mult-Rose').value)
+        };
+      }
+
+      function renderAiReport(data) {
+        const provider = data.llmProvider || 'deterministic';
+        const badge = document.getElementById('ai-provider-badge');
+        badge.textContent = `Provider: ${provider}`;
+        badge.className = provider === 'deterministic'
+          ? 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-300'
+          : 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 border border-indigo-300';
+
+        document.getElementById('ai-generated-at').textContent = data.generatedAt ? `Generated ${data.generatedAt}` : '';
+        document.getElementById('ai-narrative').textContent = data.executiveNarrative || 'Analysis completed.';
+
+        const s = data.summary || {};
+        document.getElementById('ai-summary-pills').innerHTML = `
+          <span class="px-2.5 py-1 rounded-lg bg-white/10">SKUs: <b>${fmtNum(s.totalSkus)}</b></span>
+          <span class="px-2.5 py-1 rounded-lg bg-rose-500/30 text-rose-100">Critical/High Risk: <b>${fmtNum(s.criticalOrHighRiskCount)}</b></span>
+          <span class="px-2.5 py-1 rounded-lg bg-amber-500/30 text-amber-100">Stockout-Censored: <b>${fmtNum(s.stockoutCensoredCount)}</b></span>
+          <span class="px-2.5 py-1 rounded-lg bg-sky-500/30 text-sky-100">Slow Movers: <b>${fmtNum(s.slowMovingCount)}</b></span>
+          <span class="px-2.5 py-1 rounded-lg bg-purple-500/30 text-purple-100">Z-Score Anomalies: <b>${fmtNum(s.anomalyCount)}</b></span>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-500/30 text-emerald-100">Recommended POs: <b>${fmtNum(s.recommendedPoCount)}</b></span>
+        `;
+
+        const forecastMap = new Map((data.forecasts || []).map(f => [f.sku, f]));
+        const alerts = data.restockingAlerts || [];
+        document.getElementById('ai-alerts-container').innerHTML = alerts.map(a => {
+          const f = forecastMap.get(a.sku);
+          const censoredDetail = a.stockoutCensored && f
+            ? `<div class="mt-1 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                 <b>stockoutCensored: true</b> (${f.stockoutDaysDetected} zero-stock days) &middot; Raw ${Number(f.rawAvgDailyDemand).toFixed(2)}/d &rarr; Adjusted ${Number(f.adjustedAvgDailyDemand).toFixed(2)}/d
+               </div>`
+            : '';
+          return `
+            <div class="p-3.5 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="font-semibold text-sm text-slate-900">${escapeHtml(a.wineName)}</span>
+                  <span class="ml-1.5 font-mono text-xs text-slate-500">${escapeHtml(a.sku)}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${a.stockoutCensored ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">CENSORED</span>' : ''}
+                  ${badgeStatus(a.stockoutRisk)}
+                </div>
+              </div>
+              <div class="text-xs text-slate-600 tabular-nums">
+                Stock: <b>${fmtNum(a.currentStock)}</b> btl &middot; Supply: <b>${a.daysOfSupply}d</b> &middot; Lead Time: <b>${a.leadTimeDays}d</b>
+              </div>
+              ${censoredDetail}
+            </div>
+          `;
+        }).join('') || '<div class="p-5 text-xs text-slate-400 text-center">No critical or high restocking alerts.</div>';
+
+        const recs = data.reorderRecommendations || [];
+        document.getElementById('ai-reorder-container').innerHTML = recs.map((r, idx) => `
+          <div class="p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-sm text-slate-900">${escapeHtml(r.wineName)}</span>
+                ${badgeStatus(r.urgency)}
+              </div>
+              <div class="text-xs text-slate-600 tabular-nums">
+                Order <b>${fmtNum(r.recommendedQty)}</b> btl from <b>${escapeHtml(r.preferredSupplierName)}</b> &middot; Est. ${fmtMoney(r.estimatedTotalCost)}
+              </div>
+              <div class="text-[11px] text-slate-500">${escapeHtml(r.reason)}</div>
+            </div>
+            <button type="button"
+              data-draft-idx="${idx}"
+              class="btn-draft-po shrink-0 px-3 py-1.5 rounded-lg bg-wine-700 hover:bg-wine-800 text-white text-xs font-semibold shadow-sm">
+              1-Click Create Draft PO
+            </button>
+          </div>
+        `).join('') || '<div class="p-5 text-xs text-slate-400 text-center">No reorder recommendations needed.</div>';
+
+        document.querySelectorAll('.btn-draft-po').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const rec = recs[Number(btn.dataset.draftIdx)];
+            if (!rec) return;
+            const res = await apiFetch('/api/v1/analytics/draft-po', {
+              method: 'POST',
+              body: JSON.stringify({
+                supplierId: rec.preferredSupplierId,
+                idempotencyKey: `ui-draft-${rec.sku}-${Date.now()}`,
+                notes: `AI Reorder Recommendation: ${rec.reason}`,
+                items: [{
+                  sku: rec.sku,
+                  orderedQty: rec.recommendedQty,
+                  unitCost: rec.estimatedUnitCost
+                }]
+              })
+            });
+            if (res.ok) {
+              showFeedback(`Draft PO ${res.data.poNumber} created (${res.data.status}) for ${rec.sku} x${rec.recommendedQty}.`);
+            } else if (!res.rbacBlocked) {
+              showFeedback(res.error || 'Failed to create Draft PO.', true);
+            }
+          });
+        });
+
+        const slow = data.slowMovingWines || [];
+        document.getElementById('ai-slow-tbody').innerHTML = slow.map(w => `
+          <tr>
+            <td class="px-4 py-2.5">
+              <div class="font-semibold text-slate-900">${escapeHtml(w.wineName)}</div>
+              <div class="font-mono text-[11px] text-slate-500">${escapeHtml(w.sku)}</div>
+            </td>
+            <td class="px-4 py-2.5 text-right">${fmtNum(w.stockQty)}</td>
+            <td class="px-4 py-2.5 text-right">${fmtNum(w.totalUnitsSold90d)}</td>
+            <td class="px-4 py-2.5 text-right font-semibold text-sky-700">${fmtNum(w.daysOfSupply)}d</td>
+            <td class="px-4 py-2.5 text-right font-medium">${fmtMoney(w.tiedUpCapital)}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" class="p-4 text-center text-slate-400">No slow-moving wines flagged.</td></tr>';
+
+        const anomalies = data.anomalies || [];
+        document.getElementById('ai-anomaly-tbody').innerHTML = anomalies.map(a => `
+          <tr>
+            <td class="px-4 py-2.5">
+              <div class="font-semibold text-slate-900">${escapeHtml(a.wineName)}</div>
+              <div class="font-mono text-[11px] text-slate-500">${escapeHtml(a.sku)}</div>
+            </td>
+            <td class="px-4 py-2.5 font-mono">${escapeHtml(a.date)}</td>
+            <td class="px-4 py-2.5 text-right">${fmtNum(a.unitsSold)} / ${Number(a.baselineMean).toFixed(2)}</td>
+            <td class="px-4 py-2.5 text-right font-bold text-rose-700">${Number(a.zScore).toFixed(2)}&sigma;</td>
+            <td class="px-4 py-2.5 text-right">${badgeStatus(a.severity)}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" class="p-4 text-center text-slate-400">No Z-score anomalies detected.</td></tr>';
+
+        const forecasts = data.forecasts || [];
+        document.getElementById('ai-forecast-tbody').innerHTML = forecasts.map(f => `
+          <tr class="hover:bg-slate-50/70">
+            <td class="px-4 py-2">
+              <div class="font-semibold text-slate-900">${escapeHtml(f.wineName)}</div>
+              <div class="font-mono text-[11px] text-slate-500">${escapeHtml(f.sku)}</div>
+            </td>
+            <td class="px-4 py-2">${escapeHtml(f.category)}</td>
+            <td class="px-4 py-2 text-right font-semibold">${fmtNum(f.currentStock)}</td>
+            <td class="px-4 py-2 text-right">${fmtNum(f.totalUnitsSold90d)}</td>
+            <td class="px-4 py-2 text-right">
+              ${Number(f.rawAvgDailyDemand).toFixed(2)} / <b>${Number(f.adjustedAvgDailyDemand).toFixed(2)}</b>
+              ${f.stockoutCensored ? '<span class="ml-1 text-[10px] font-bold text-amber-700">*</span>' : ''}
+            </td>
+            <td class="px-4 py-2 text-right">${Number(f.seasonalMultiplier).toFixed(1)}x</td>
+            <td class="px-4 py-2 text-right font-bold text-wine-800">${fmtNum(f.forecast30dDemand)}</td>
+            <td class="px-4 py-2 text-right">${f.daysOfSupply}d</td>
+            <td class="px-4 py-2 text-right">${badgeStatus(f.stockoutRisk)}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="9" class="p-4 text-center text-slate-400">No forecast rows.</td></tr>';
+      }
+
+      async function loadAiTab(usePost = false) {
+        hideRbacBanner();
+        const horizonDays = Number(document.getElementById('ai-horizon-days').value || 30);
+        const lookbackDays = Number(document.getElementById('ai-lookback-days').value || 90);
+        const seasonalMultipliers = getAiMultipliers();
+
+        const res = usePost
+          ? await apiFetch('/api/v1/analytics/forecast', {
+              method: 'POST',
+              body: JSON.stringify({ horizonDays, lookbackDays, seasonalMultipliers, useLlm: true })
+            })
+          : await apiFetch('/api/v1/reports/ai-insights');
+
+        if (res.rbacBlocked) {
+          document.getElementById('ai-narrative').textContent = 'Access restricted for current role. Switch to ADMIN, BUYER, ANALYST, or AI_AGENT to view AI Insights.';
+          document.getElementById('ai-summary-pills').innerHTML = '';
+          document.getElementById('ai-alerts-container').innerHTML = '<div class="p-4 text-xs text-slate-400">Restricted for current role.</div>';
+          document.getElementById('ai-reorder-container').innerHTML = '<div class="p-4 text-xs text-slate-400">Restricted for current role.</div>';
+          document.getElementById('ai-slow-tbody').innerHTML = '';
+          document.getElementById('ai-anomaly-tbody').innerHTML = '';
+          document.getElementById('ai-forecast-tbody').innerHTML = '';
+          return;
+        }
+        if (res.ok) {
+          renderAiReport(res.data);
+        } else {
+          showFeedback(res.error || 'Failed to load AI insights.', true);
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // TAB SWITCHING & GLOBAL EVENT WIRING
+      // -----------------------------------------------------------------------
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = active
+            ? 'tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-wine-500 text-white whitespace-nowrap transition'
+            : 'tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition';
+        });
+        document.querySelectorAll('.tab-panel').forEach(p => {
+          p.classList.toggle('hidden', p.id !== `tab-${tabName}`);
+        });
+        refreshActiveTab();
+      }
+
+      function refreshActiveTab() {
+        if (state.activeTab === 'inventory') loadInventoryTab();
+        else if (state.activeTab === 'purchasing') loadPurchasingTab();
+        else if (state.activeTab === 'sales') loadSalesTab();
+        else if (state.activeTab === 'ai-mcp') loadAiTab(false);
+      }
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('role-select').addEventListener('change', (e) => {
+        state.role = e.target.value;
+        hideFeedback();
+        refreshActiveTab();
+      });
+
+      document.getElementById('api-key-input').addEventListener('change', (e) => {
+        state.apiKey = e.target.value.trim();
+        refreshActiveTab();
+      });
+
+      document.getElementById('rbac-banner-close').addEventListener('click', hideRbacBanner);
+      document.getElementById('feedback-banner-close').addEventListener('click', hideFeedback);
+
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById(btn.dataset.closeModal).classList.add('hidden');
+        });
+      });
+
+      // Tab 1 events
+      document.getElementById('btn-refresh-inventory').addEventListener('click', loadInventoryTab);
+      ['inv-category-filter', 'inv-sort-by', 'inv-sort-order', 'inv-low-stock-only'].forEach(id => {
+        document.getElementById(id).addEventListener('change', loadInventoryTab);
+      });
+      let searchTimer = null;
+      document.getElementById('inv-search').addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(loadInventoryTab, 220);
+      });
+
+      document.getElementById('catalog-tbody').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-sku-profile]');
+        if (btn) openItemProfile(btn.dataset.skuProfile);
+      });
+
+      document.getElementById('btn-open-add-wine-modal').addEventListener('click', () => {
+        document.getElementById('modal-add-wine').classList.remove('hidden');
+      });
+
+      document.getElementById('add-wine-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const payload = {
+          sku: String(fd.get('sku')).trim(),
+          wineName: String(fd.get('wineName')).trim(),
+          vintageYear: Number(fd.get('vintageYear')),
+          region: String(fd.get('region')).trim(),
+          category: String(fd.get('category')),
+          unitCost: Number(fd.get('unitCost')),
+          sellingPrice: Number(fd.get('sellingPrice')),
+          stockQty: Number(fd.get('stockQty') || 0),
+          reorderLevel: Number(fd.get('reorderLevel') || 10),
+          leadTimeDays: Number(fd.get('leadTimeDays') || 7)
+        };
+        const res = await apiFetch('/api/v1/items', { method: 'POST', body: JSON.stringify(payload) });
+        if (res.ok) {
+          document.getElementById('modal-add-wine').classList.add('hidden');
+          e.target.reset();
+          showFeedback(`Created wine ${res.data.sku} (${res.data.wineName}).`);
+          loadInventoryTab();
+        } else if (!res.rbacBlocked) {
+          showFeedback(res.error || 'Failed to create wine.', true);
+        }
+      });
+
+      document.getElementById('btn-open-csv-modal').addEventListener('click', () => {
+        document.getElementById('csv-result-box').classList.add('hidden');
+        document.getElementById('modal-csv-import').classList.remove('hidden');
+      });
+
+      document.getElementById('btn-load-sample-csv').addEventListener('click', () => {
+        document.getElementById('csv-text-input').value =
+          'sku,wine_name,vintage_year,region,category,unit_cost,selling_price,stock_qty,reorder_level,lead_time_days\n' +
+          'WINE-CSV-DEMO,Pommard 1er Cru Demo,2020,Burgundy,Red,58.00,115.00,16,8,7';
+      });
+
+      document.getElementById('csv-import-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fileInput = document.getElementById('csv-file-input');
+        const textVal = document.getElementById('csv-text-input').value.trim();
+        let res;
+        if (fileInput.files && fileInput.files[0]) {
+          const fd = new FormData();
+          fd.append('file', fileInput.files[0]);
+          res = await apiFetch('/api/v1/items/import-csv', { method: 'POST', body: fd });
+        } else if (textVal) {
+          res = await apiFetch('/api/v1/items/import-csv', {
+            method: 'POST',
+            body: JSON.stringify({ csvContent: textVal })
+          });
+        } else {
+          showFeedback('Select a CSV file or paste CSV content first.', true);
+          return;
+        }
+        if (res.ok) {
+          const box = document.getElementById('csv-result-box');
+          box.textContent = JSON.stringify(res.data, null, 2);
+          box.classList.remove('hidden');
+          showFeedback(`CSV import complete: ${res.data.imported} imported, ${res.data.updated} updated, ${res.data.rejected} rejected.`);
+          loadInventoryTab();
+        } else if (!res.rbacBlocked) {
+          showFeedback(res.error || 'CSV import failed.', true);
+        }
+      });
+
+      // Tab 2 events
+      document.getElementById('btn-refresh-purchasing').addEventListener('click', loadPurchasingTab);
+      document.getElementById('btn-open-po-modal').addEventListener('click', async () => {
+        await ensureCatalogLoaded();
+        if (state.suppliersCache.length === 0) {
+          const supRes = await apiFetch('/api/v1/purchasing/suppliers');
+          if (supRes.ok) state.suppliersCache = supRes.data.suppliers || [];
+          else return;
+        }
+        document.getElementById('po-supplier-select').innerHTML = state.suppliersCache.map(s =>
+          `<option value="${s.id}">${escapeHtml(s.supplierName)} (${escapeHtml(s.supplierCode)})</option>`
+        ).join('');
+        const poStatusSel = document.getElementById('po-status-select');
+        poStatusSel.value = state.role === 'AI_AGENT' ? 'DRAFT' : 'SUBMITTED';
+        const lines = document.getElementById('po-lines-container');
+        lines.innerHTML = '';
+        addPoLineRow();
+        document.getElementById('modal-create-po').classList.remove('hidden');
+      });
+
+      document.getElementById('btn-add-po-line').addEventListener('click', addPoLineRow);
+      document.getElementById('create-po-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const items = [];
+        document.querySelectorAll('.po-line-row').forEach(r => {
+          items.push({
+            sku: r.querySelector('.po-line-sku').value,
+            orderedQty: Number(r.querySelector('.po-line-qty').value),
+            unitCost: Number(r.querySelector('.po-line-cost').value)
+          });
+        });
+        const payload = {
+          supplierId: Number(document.getElementById('po-supplier-select').value),
+          status: document.getElementById('po-status-select').value,
+          items
+        };
+        const exp = document.getElementById('po-expected-date').value;
+        if (exp) payload.expectedDate = exp;
+        const notes = document.getElementById('po-notes').value.trim();
+        if (notes) payload.notes = notes;
+
+        const res = await apiFetch('/api/v1/purchasing/orders', { method: 'POST', body: JSON.stringify(payload) });
+        if (res.ok) {
+          document.getElementById('modal-create-po').classList.add('hidden');
+          showFeedback(`Purchase Order ${res.data.poNumber} created (${res.data.status}).`);
+          loadPurchasingTab();
+        } else if (!res.rbacBlocked) {
+          showFeedback(res.error || 'Failed to create Purchase Order.', true);
+        }
+      });
+
+      document.getElementById('po-tbody').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-receive-po]');
+        if (btn) openReceiveGrnModal(btn.dataset.receivePo);
+      });
+
+      document.getElementById('receive-grn-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const purchaseOrderId = Number(document.getElementById('grn-po-id').value);
+        const items = [];
+        document.querySelectorAll('.grn-line-row').forEach(r => {
+          const qty = Number(r.querySelector('.grn-line-qty').value || 0);
+          const cost = Number(r.querySelector('.grn-line-cost').value || 0);
+          if (qty > 0) items.push({ sku: r.dataset.sku, receivedQty: qty, unitCost: cost });
+        });
+        if (items.length === 0) {
+          showFeedback('Enter at least one line with Received Qty > 0.', true);
+          return;
+        }
+        const payload = { purchaseOrderId, items };
+        const rd = document.getElementById('grn-received-date').value;
+        if (rd) payload.receivedDate = rd;
+        const notes = document.getElementById('grn-notes').value.trim();
+        if (notes) payload.notes = notes;
+
+        const res = await apiFetch('/api/v1/purchasing/receipts', { method: 'POST', body: JSON.stringify(payload) });
+        if (res.ok) {
+          const box = document.getElementById('grn-result-box');
+          box.textContent = JSON.stringify(res.data, null, 2);
+          box.classList.remove('hidden');
+          showFeedback(`GRN ${res.data.grnNumber} posted (${res.data.poStatus}). Stock & WAC updated atomically.`);
+          loadPurchasingTab();
+        } else if (!res.rbacBlocked) {
+          showFeedback(res.error || 'GRN receipt failed.', true);
+        }
+      });
+
+      // Tab 3 events
+      document.getElementById('btn-refresh-sales').addEventListener('click', loadSalesTab);
+      document.getElementById('sales-status-filter').addEventListener('change', loadSalesTab);
+      document.getElementById('btn-add-pos-line').addEventListener('click', addPosLineRow);
+
+      document.getElementById('pos-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const items = [];
+        document.querySelectorAll('.pos-line-row').forEach(r => {
+          items.push({
+            sku: r.querySelector('.pos-line-sku').value,
+            qty: Number(r.querySelector('.pos-line-qty').value),
+            sellingPrice: Number(r.querySelector('.pos-line-price').value)
+          });
+        });
+        const payload = {
+          customerId: document.getElementById('pos-customer-id').value.trim() || 'CUST-WALKIN',
+          paymentStatus: document.getElementById('pos-payment-status').value,
+          items
+        };
+        const res = await apiFetch('/api/v1/sales/invoices', { method: 'POST', body: JSON.stringify(payload) });
+        if (res.ok) {
+          showFeedback(`Invoice ${res.data.invoiceNumber} created (${res.data.paymentStatus}) • Total ${fmtMoney(res.data.totalAmount)}.`);
+          await ensureCatalogLoaded();
+          const fresh = await apiFetch('/api/v1/items?limit=100&activeOnly=true');
+          if (fresh.ok) state.catalogCache = fresh.data.items || [];
+          loadSalesTab();
+        } else if (!res.rbacBlocked) {
+          showFeedback(res.error || 'Failed to create POS invoice.', true);
+        }
+      });
+
+      document.getElementById('invoices-tbody').addEventListener('click', async (e) => {
+        const viewBtn = e.target.closest('[data-view-inv]');
+        if (viewBtn) {
+          const res = await apiFetch(`/api/v1/sales/invoices/${viewBtn.dataset.viewInv}`);
+          if (res.ok) {
+            const inv = res.data;
+            document.getElementById('inv-detail-title').textContent = `Sales Receipt: ${inv.invoiceNumber}`;
+            const rows = (inv.items || []).map(i => `
+              <tr>
+                <td class="px-3 py-2 font-mono text-xs">${escapeHtml(i.sku)}</td>
+                <td class="px-3 py-2 text-xs">${escapeHtml(i.wineName || '')}</td>
+                <td class="px-3 py-2 text-right">${fmtNum(i.qty)}</td>
+                <td class="px-3 py-2 text-right">${fmtMoney(i.sellingPrice)}</td>
+                <td class="px-3 py-2 text-right font-semibold">${fmtMoney(i.lineTotal)}</td>
+              </tr>
+            `).join('');
+            document.getElementById('inv-detail-body').innerHTML = `
+              <div class="flex justify-between text-xs text-slate-600">
+                <span>Customer: <b>${escapeHtml(inv.customerId)}</b></span>
+                <span>Status: ${badgeStatus(inv.paymentStatus)}</span>
+              </div>
+              <table class="w-full text-xs text-left border border-slate-200 rounded-lg overflow-hidden">
+                <thead class="bg-slate-50 border-b border-slate-200">
+                  <tr>
+                    <th class="px-3 py-2">SKU</th>
+                    <th class="px-3 py-2">Wine</th>
+                    <th class="px-3 py-2 text-right">Qty</th>
+                    <th class="px-3 py-2 text-right">Price</th>
+                    <th class="px-3 py-2 text-right">Line Total</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">${rows}</tbody>
+              </table>
+              <div class="text-right text-base font-bold">Total: ${fmtMoney(inv.totalAmount)}</div>
+            `;
+            document.getElementById('modal-invoice-detail').classList.remove('hidden');
+          }
+          return;
+        }
+
+        const statusBtn = e.target.closest('.btn-inv-status');
+        if (statusBtn) {
+          const id = statusBtn.dataset.invId;
+          const nextStatus = statusBtn.dataset.nextStatus;
+          const res = await apiFetch(`/api/v1/sales/invoices/${id}/status`, {
+            method: 'PATCH',
+            body: JSON.stringify({ paymentStatus: nextStatus })
+          });
+          if (res.ok) {
+            const d = res.data;
+            showFeedback(`Invoice ${d.invoiceNumber || id} -> ${d.paymentStatus} (stockRestored: ${Boolean(d.stockRestored)}, idempotentReplay: ${Boolean(d.idempotentReplay)})`);
+            loadSalesTab();
+          } else if (!res.rbacBlocked) {
+            showFeedback(res.error || 'Failed to update invoice status.', true);
+          }
+        }
+      });
+
+      // Tab 4 events
+      ['Red', 'White', 'Sparkling', 'Rose'].forEach(cat => {
+        document.getElementById(`mult-${cat}`).addEventListener('input', (e) => {
+          document.getElementById(`mult-val-${cat}`).textContent = `${Number(e.target.value).toFixed(1)}x`;
+        });
+      });
+
+      document.getElementById('btn-run-forecast').addEventListener('click', () => loadAiTab(true));
+
+      document.getElementById('mcp-request-json').value = JSON.stringify(MCP_PRESETS.tools_list, null, 2);
+      document.querySelectorAll('.mcp-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const preset = MCP_PRESETS[btn.dataset.mcpPreset];
+          if (preset) {
+            document.getElementById('mcp-request-json').value = JSON.stringify(preset, null, 2);
+          }
+        });
+      });
+
+      document.getElementById('btn-send-mcp').addEventListener('click', async () => {
+        const pill = document.getElementById('mcp-status-pill');
+        const out = document.getElementById('mcp-response-json');
+        let parsed;
+        try {
+          parsed = JSON.parse(document.getElementById('mcp-request-json').value);
+        } catch (err) {
+          pill.textContent = 'Invalid JSON';
+          out.textContent = JSON.stringify({ error: 'Invalid JSON in request editor', detail: err.message }, null, 2);
+          return;
+        }
+        const res = await apiFetch('/mcp', { method: 'POST', body: JSON.stringify(parsed) });
+        pill.textContent = `HTTP ${res.status}`;
+        out.textContent = JSON.stringify(res.data || { error: res.error }, null, 2);
+      });
+
+      // Initial boot
+      checkHealth();
+      loadInventoryTab();
+    })();
+  </script>
+</body>
+</html>
