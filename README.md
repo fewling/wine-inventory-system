@@ -47,31 +47,29 @@ flowchart LR
 
 ## Quick Start
 
-### Option A — 1-Command Fast Demo (`ERP_MODE=local`, ~10s)
-Boots PostgreSQL 16 (pre-seeded with 90 days of deterministic sales, purchasing, stockout-censored SKUs, slow movers, and a sales anomaly) + NestJS API + Web Dashboard + MCP Gateway:
+### Option A — Full Stack: ERPNext v15 Desk UI + AI Sidecar (1 Command)
+Boots **both** services together — **ERPNext v15** (MariaDB + Redis + Frappe) **and** **PostgreSQL 16 + NestJS AI/MCP Sidecar** — and automatically runs `erpnext-ui-setup` to complete the Setup Wizard, seed all wines & suppliers, hide 24 unrelated ERP modules, apply 95 form `Property Setter`s, and embed **Module 4 (AI Insights & MCP)** directly inside the ERPNext **Wine Cellar** workspace (~3–5 min first boot):
+
+```bash
+docker compose --profile erpnext up -d --build
+```
+
+| Surface | URL | Credentials / Auth |
+| :--- | :--- | :--- |
+| **ERPNext Desk UI (Trimmed)** | http://localhost:8085/app/wine-cellar | `Administrator` / `admin` *(Staff: `buyer@vintneros.local`, `cashier@vintneros.local` / `VintnerStaff2026!`)* |
+| **NestJS Web Dashboard** | http://localhost:3000/ | Pre-wired demo key + live RBAC role switcher |
+| **Swagger / OpenAPI** | http://localhost:3000/api/docs | Full interactive REST schema |
+| **REST API & MCP Gateway** | `http://localhost:3000/api/v1/*` · `POST /mcp` | `x-api-key: wine-demo-key-2026` + `x-user-role` |
+
+### Option B — Fast Sidecar-Only Demo (`ERP_MODE=local`, ~10s)
+Runs PostgreSQL 16 (pre-seeded with 90 days of deterministic sales, purchasing, stockout-censored SKUs, slow movers, and a sales anomaly) + NestJS API + Web Dashboard + MCP Gateway without booting ERPNext:
 
 ```bash
 docker compose up -d --build
 curl -sf http://localhost:3000/health
 ```
 
-| Surface | URL | Auth / Notes |
-| :--- | :--- | :--- |
-| **Web Dashboard** | http://localhost:3000/ | Pre-wired demo key + live RBAC role switcher |
-| **Swagger / OpenAPI** | http://localhost:3000/api/docs | Full interactive REST schema |
-| **REST API** | `http://localhost:3000/api/v1/*` | `x-api-key: wine-demo-key-2026` + `x-user-role` |
-| **MCP Gateway** | `POST http://localhost:3000/mcp` | JSON-RPC 2.0 (`tools/list`, `tools/call`, `resources/read`) |
-
-### Option B — Full ERPNext v15 Desk UI + AI Sidecar (1 Command, ~3–5 min first boot)
-Boots **both** services together — PostgreSQL 16 + NestJS AI/MCP Sidecar **and** ERPNext v15 (MariaDB + Redis + Frappe) — and automatically runs `erpnext-ui-setup` to complete the Setup Wizard, seed all wines/suppliers, hide 24 non-wine modules, apply 95 form `Property Setter`s, and embed **Module 4 (AI Insights & MCP)** directly inside the ERPNext **Wine Cellar** workspace:
-
-```bash
-docker compose --profile erpnext up -d --build
-```
-
-- **ERPNext Desk UI:** http://localhost:8085/app/wine-cellar (`Administrator` / `admin`)
-- **NestJS AI & MCP Sidecar:** http://localhost:3000/ (Swagger: `/api/docs`, MCP: `POST /mcp`)
-- *(Optional: re-run UI setup standalone anytime with `npm run erpnext:setup-ui`, or set `ERP_MODE=erpnext` in `.env` for live Frappe REST adapter mode.)*
+*(Optional: re-run UI setup standalone anytime with `npm run erpnext:setup-ui`, or set `ERP_MODE=erpnext` in `.env` for live Frappe REST adapter mode.)*
 
 ---
 
@@ -109,3 +107,4 @@ curl -s -X POST http://localhost:3000/mcp \
 - **[Technical Specification (`docs/TECHNICAL_SPEC.md`)](./docs/TECHNICAL_SPEC.md)** — System architecture, PostgreSQL ERD, ERPNext DocType & Custom Field mapping, ACID invariants, RBAC matrix, sample I/O, and Cloud/CI-CD roadmap.
 - **[AI Engineering Workflow (`docs/AI_WORKFLOW.md`)](./docs/AI_WORKFLOW.md)** — Contract-first multi-agent build workflow, adversarial architecture self-review, and AI governance design.
 - **[Interface Contracts (`contracts/`)](./contracts/)** — Locked SQL/ERPNext ([`erpnext-contract.md`](./contracts/erpnext-contract.md)) and REST/MCP ([`sidecar-contract.md`](./contracts/sidecar-contract.md)) specs.
+- **Repository Branches:** [`main`](../../tree/main) contains the standalone NestJS + PostgreSQL prototype; [`feat/wine-inventory-erpnext`](../../tree/feat/wine-inventory-erpnext) (this branch) evolves it into the enterprise ERPNext v15 + NestJS AI/MCP Sidecar architecture.
