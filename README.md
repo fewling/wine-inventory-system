@@ -1,217 +1,99 @@
-# Wine Inventory System — ERPNext + NestJS AI & MCP Sidecar
+# Wine Inventory System (ERPNext + AI & MCP Sidecar)
 
-A production-structured **Wine Inventory & Cellar Operations System** pairing an **ERPNext v15** domain architecture with a **NestJS 10 + PostgreSQL 16** AI Forecasting & **Model Context Protocol (MCP)** sidecar.
-
-- **Zero-Friction 1-Command Demo (`ERP_MODE=local`)**: Boots PostgreSQL 16 (pre-seeded with 90 days of deterministic sales, purchasing, stockout-censored SKUs, slow movers, and a sales spike anomaly) + NestJS API + Interactive Web Dashboard in seconds.
-- **Ready-to-Connect ERPNext v15 Integration (`ERP_MODE=erpnext`)**: Ships `erpnext/custom_fields.json`, `erpnext/seed-erpnext.mjs`, URL-encoded Frappe REST client (`ErpNextClientService`), and an optional `erpnext` Docker Compose profile.
+A modern **Wine Cellar & Inventory Management System** designed for hospitality and F&B teams. It combines an enterprise-grade ERP (**ERPNext v15**) for daily operations with a lightweight **NestJS AI & MCP Sidecar** for demand forecasting, stockout alerts, and safe AI assistant access.
 
 ---
 
-## Quickstart (1 Command)
+## How It Works (In Plain English)
+
+```mermaid
+flowchart LR
+    STAFF["Staff & Managers<br/>ERPNext Desk UI · Web Dashboard"]
+    AI_AGENT["AI Assistants (MCP)<br/>Claude · Copilot · Internal Bots"]
+
+    subgraph SYSTEM["Two Clean Parts"]
+        ERP["ERPNext v15 (Core ERP)<br/>1. Wine Catalog · 2. Purchasing (GRN) · 3. Sales (POS)"]
+        SIDECAR["NestJS AI & MCP Sidecar<br/>4. AI Forecasts · Stockout Alerts · Safe AI Gateway"]
+    end
+
+    STAFF --> ERP
+    STAFF --> SIDECAR
+    AI_AGENT -->|Read Reports & Draft POs Only| SIDECAR
+    SIDECAR <--> ERP
+```
+
+### Why Two Parts?
+- **ERPNext handles daily operations** (inventory, purchasing, POS, accounting) so we don't reinvent standard ERP features. We trimmed away 20+ unrelated ERP screens so staff see one clean **Wine Cellar** workspace.
+- **NestJS Sidecar handles AI & AI-Agent safety** — running demand forecasts and giving AI assistants (via **MCP**) safe, read-only access plus **Draft-only Purchase Orders** that still require human approval before buying anything. Because it's separate, ERP upgrades stay safe and the AI engine can plug into *any* ERP.
+
+---
+
+## The 4 Core Functions
+
+| # | Module | What Staff Can Do | Built-In Report |
+| :-: | :--- | :--- | :--- |
+| **1** | **Items Master** | Add wines manually or upload in bulk via CSV (`SKU`, Vintage, Region, Category, Cost, Price, Reorder Level). | **Inventory Master Summary** (active SKUs, category split, stock value) |
+| **2** | **Purchasing (Inflow)** | Create supplier Purchase Orders, receive partial or full deliveries (**GRN**), and auto-update average unit cost. | **Supplier Inflow & Cost Analysis** (monthly volume & top suppliers) |
+| **3** | **Sales (Outflow / POS)** | Record wine sales with real-time stock deduction (prevents overselling), issue receipts, and handle refunds safely. | **Daily Sales & Stock Outflow** (top-selling wines & revenue by category) |
+| **4** | **AI Insights & MCP** | Adjust seasonal demand (e.g., holiday sparkling surge), spot stockout risks, slow movers, and unusual sales spikes, and create **1-click Draft POs**. | **AI Intelligent Insights Report** + **MCP Gateway** for AI assistants |
+
+---
+
+## Quick Start
+
+### Option A — Fast 1-Command Demo (~10 seconds)
+Runs the **Web Dashboard, REST API, AI Engine, MCP Gateway, and PostgreSQL** pre-loaded with 90 days of realistic wine data:
 
 ```bash
 docker compose up -d --build
 ```
 
-Verify the services are healthy:
-
-```bash
-curl -sf http://localhost:3000/health
-```
-
-Expected response:
-```json
-{
-  "status": "ok",
-  "mode": "local",
-  "database": "connected",
-  "timestamp": "2026-12-14T03:15:00.000Z"
-}
-```
-
-### Live Endpoints
-| Surface | URL | Auth |
-|---|---|---|
-| **Web Control Dashboard** | http://localhost:3000/ | Public shell (pre-wired demo key & role switcher) |
-| **Swagger / OpenAPI UI** | http://localhost:3000/api/docs | Public |
-| **Health Probe** | http://localhost:3000/health | Public |
-| **REST API (`/api/v1/*`)** | http://localhost:3000/api/v1/items | `x-api-key` + `x-user-role` |
-| **MCP JSON-RPC 2.0** | http://localhost:3000/mcp | `x-api-key` + `x-user-role` |
+- **Web Dashboard (All 4 Modules):** http://localhost:3000/
+- **Interactive API Docs (Swagger):** http://localhost:3000/api/docs
+- **Health Check:** http://localhost:3000/health
+- **Demo Key & Role:** Pre-filled in the dashboard (`x-api-key: wine-demo-key-2026`, switch roles live between `ADMIN`, `BUYER`, `CASHIER`, `ANALYST`, `AI_AGENT`).
 
 ---
 
-## Demo API Key & Role Switcher
+### Option B — Full ERPNext Desk UI + Embedded AI Panel (~3–5 min first boot)
+Boots the complete **ERPNext v15** stack alongside the AI Sidecar, hides non-wine menus, seeds all wines/suppliers, and embeds **Module 4 (AI Insights)** directly inside ERPNext:
 
-All `/api/v1/*` and `POST /mcp` endpoints enforce always-on authentication and RBAC:
+```bash
+# 1. Start PostgreSQL, AI Sidecar, and ERPNext v15
+docker compose --profile erpnext up -d
 
-- **`x-api-key`**: `wine-demo-key-2026` (configurable via `API_KEY` in `.env`)
-- **`x-user-role`**: One of `ADMIN`, `BUYER`, `CASHIER`, `ANALYST`, `AI_AGENT`
+# 2. Auto-configure the clean "Wine Cellar" Desk UI & seed wine data
+npm run erpnext:setup-ui
+```
 
-In the **Web Dashboard (`http://localhost:3000/`)**, use the top-bar **`x-user-role`** selector to test RBAC live:
-- **`ADMIN`**: Full access across Inventory, Purchasing, Sales POS, AI Insights, and MCP.
-- **`BUYER`**: Inventory writes, CSV import, Purchasing (POs/GRNs), AI Insights, and MCP (`403` on Sales POS).
-- **`CASHIER`**: Inventory read and Sales POS checkout/refunds (`403` inline notice banner on Purchasing and AI/MCP tabs).
-- **`ANALYST`**: Read-only across Inventory, Purchasing, Sales, AI Insights, and read-only MCP tools (`403` on writes; JSON-RPC `-32003` on MCP `create_draft_purchase_order`).
-- **`AI_AGENT`**: Read access + `DRAFT`-only PO creation (`POST /api/v1/analytics/draft-po` and MCP `create_draft_purchase_order`).
+- **ERPNext Desk UI:** http://localhost:8085/app/wine-cellar (Login: `Administrator` / `admin`)
+- **AI & MCP Sidecar:** http://localhost:3000/ *(or set `SIDECAR_PUBLIC_URL` if using a custom port)*
 
 ---
 
-## REST & MCP `curl` Examples
+## Sample CSV Files (All 4 Modules)
 
-### 1. Inventory Master Summary (Module 1)
-```bash
-curl -s http://localhost:3000/api/v1/reports/inventory-summary \
-  -H "x-api-key: wine-demo-key-2026" \
-  -H "x-user-role: ADMIN" | jq .
-```
-
-### 2. Batch CSV Import (`sample-data/wines-import.csv`)
-```bash
-curl -s -X POST http://localhost:3000/api/v1/items/import-csv \
-  -H "x-api-key: wine-demo-key-2026" \
-  -H "x-user-role: BUYER" \
-  -F "file=@sample-data/wines-import.csv" | jq .
-```
-
-### 3. Create PO & Receive Partial GRN with Atomic WAC Update (Module 2)
-```bash
-# Create PO
-curl -s -X POST http://localhost:3000/api/v1/purchasing/orders \
-  -H "Content-Type: application/json" \
-  -H "x-api-key: wine-demo-key-2026" \
-  -H "x-user-role: BUYER" \
-  -d '{
-    "supplierId": 1,
-    "status": "SUBMITTED",
-    "items": [{ "sku": "WINE-RED-001", "orderedQty": 20, "unitCost": 70.00 }]
-  }' | jq .
-
-# Receive partial GRN (replace purchaseOrderId with created PO id)
-curl -s -X POST http://localhost:3000/api/v1/purchasing/receipts \
-  -H "Content-Type: application/json" \
-  -H "x-api-key: wine-demo-key-2026" \
-  -H "x-user-role: BUYER" \
-  -d '{
-    "purchaseOrderId": 7,
-    "items": [{ "sku": "WINE-RED-001", "receivedQty": 10, "unitCost": 70.00 }]
-  }' | jq .
-```
-
-### 4. POS Sale & Idempotent Refund (Module 3)
-```bash
-curl -s -X POST http://localhost:3000/api/v1/sales/invoices \
-  -H "Content-Type: application/json" \
-  -H "x-api-key: wine-demo-key-2026" \
-  -H "x-user-role: CASHIER" \
-  -d '{
-    "customerId": "CUST-WALKIN",
-    "paymentStatus": "PAID",
-    "items": [{ "sku": "WINE-RED-002", "qty": 2 }]
-  }' | jq .
-```
-
-### 5. AI Demand Forecast with Seasonal Multipliers (Module 4)
-```bash
-curl -s -X POST http://localhost:3000/api/v1/analytics/forecast \
-  -H "Content-Type: application/json" \
-  -H "x-api-key: wine-demo-key-2026" \
-  -H "x-user-role: ANALYST" \
-  -d '{
-    "horizonDays": 30,
-    "lookbackDays": 90,
-    "seasonalMultipliers": { "Red": 1.5, "White": 1.0, "Sparkling": 2.0, "Rose": 0.9 },
-    "useLlm": false
-  }' | jq .
-```
-
-### 6. MCP JSON-RPC 2.0 (`POST /mcp`)
-```bash
-# List all 7 MCP tools
-curl -s -X POST http://localhost:3000/mcp \
-  -H "Content-Type: application/json" \
-  -H "x-api-key: wine-demo-key-2026" \
-  -H "x-user-role: AI_AGENT" \
-  -d '{ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} }' | jq .
-
-# Governed Draft PO creation via MCP (idempotent, forced DRAFT, created_by=AI_AGENT:mcp)
-curl -s -X POST http://localhost:3000/mcp \
-  -H "Content-Type: application/json" \
-  -H "x-api-key: wine-demo-key-2026" \
-  -H "x-user-role: AI_AGENT" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 2,
-    "method": "tools/call",
-    "params": {
-      "name": "create_draft_purchase_order",
-      "arguments": {
-        "supplierId": 1,
-        "idempotencyKey": "demo-mcp-po-001",
-        "items": [{ "sku": "WINE-RED-001", "orderedQty": 60 }]
-      }
-    }
-  }' | jq .
-```
+Ready-to-test sample CSVs live in [`sample-data/`](./sample-data/):
+- [`wines-import.csv`](./sample-data/wines-import.csv) — Batch wine catalog upload (Module 1)
+- [`purchasing-po-import.csv`](./sample-data/purchasing-po-import.csv) — Sample Purchase Orders & partial/full GRNs (Module 2)
+- [`sales-pos-import.csv`](./sample-data/sales-pos-import.csv) — Sample POS sales, pending & refunded orders (Module 3)
+- [`ai-seasonal-params.csv`](./sample-data/ai-seasonal-params.csv) — Seasonal demand scenarios like Festive/CNY & Summer (Module 4)
 
 ---
 
-## ERPNext v15 Live Desk UI & Integration Guide
-
-To boot the full **ERPNext v15 Desk UI** (MariaDB + Redis + Frappe site initialization + Nginx frontend) alongside the sidecar:
-
-1. **Boot with the optional ERPNext profile** (first boot pulls images & runs `bench new-site` for `frontend`, ~3–5 min):
-   ```bash
-   docker compose --profile erpnext up -d
-   ```
-2. **One-Command Trimmed Staff UI & Master Data Setup** (auto-completes the ERPNext Setup Wizard, seeds Custom Fields, Suppliers & 12 Wines, hides all 22 non-wine ERPNext workspaces, simplifies `Item` / `Supplier` / `Purchase Order` / `Purchase Receipt` / `POS Invoice` forms via 95 `Property Setter`s, installs the `Wine Cellar` workspace + VintnerOS Hub + custom SVG logo, and provisions scoped staff accounts):
-   ```bash
-   npm run erpnext:setup-ui
-   # Or target a custom URL / credentials:
-   # ERPNEXT_URL=http://localhost:8085 ERPNEXT_ADMIN_PASSWORD=admin node erpnext/configure-desk-ui.mjs
-   ```
-   Then clear Frappe cache if already logged in (`docker compose --profile erpnext exec -T erpnext-backend bench --site frontend clear-cache`) and open **http://localhost:8085**:
-   - **Admin:** `Administrator` / `admin` (lands directly on `Wine Cellar`)
-   - **Buyer Staff:** `buyer@vintneros.local` / `VintnerStaff2026!` (scoped `Wine Cellar Staff` Module Profile)
-   - **Cashier Staff:** `cashier@vintneros.local` / `VintnerStaff2026!` (scoped `Wine Cellar Staff` Module Profile)
-
-   *(To seed only master data using Frappe API keys without modifying Desk UI, `node erpnext/seed-erpnext.mjs` remains available.)*
-3. **Enable ERPNext Adapter Mode** in `.env`:
-   ```env
-   ERP_MODE=erpnext
-   ERPNEXT_URL=http://erpnext-frontend:8080
-   ERPNEXT_API_KEY=your-frappe-api-key
-   ERPNEXT_API_SECRET=your-frappe-api-secret
-   ```
-   Restart the sidecar (`docker compose up -d sidecar`). `ErpNextClientService` automatically routes Frappe REST calls using URL-encoded DocType paths (`/api/resource/Purchase%20Order`, `/api/resource/Purchase%20Receipt`, `/api/resource/POS%20Invoice`, etc.).
-
----
-
-## Local Development, Build & Verification
+## Run Automated Tests
 
 ```bash
-# 1. Copy environment template
-cp .env.example .env
-
-# 2. Start PostgreSQL 16 (initializes sql/001_schema.sql, 002_views.sql, 003_seed.sql)
-docker compose up -d postgres
-
-# 3. Install dependencies & compile TypeScript
 npm install
 npm run build
-
-# 4. Run full E2E & integration test suite
 npm run test:e2e
-
-# 5. Clean-room full-stack smoke test
-docker compose down -v && docker compose up -d --build
-curl -sf http://localhost:3000/health
 ```
+Runs 22 end-to-end tests covering all 4 modules, all 4 reports, CSV security, oversell & refund protection, AI forecasting, MCP tools, and role-based access control.
 
 ---
 
-## Architecture & Documentation
+## Deep-Dive Documentation (For Technical Reviewers)
 
-- **[Technical Specification (`docs/TECHNICAL_SPEC.md`)](./docs/TECHNICAL_SPEC.md)** — Mermaid architecture diagram, ERD, ERPNext DocType & Custom Field mapping, atomic transaction invariants, RBAC matrix, sample I/O, and Cloud/CI-CD deployment roadmap.
-- **[AI-Assisted Multi-Agent Workflow (`docs/AI_WORKFLOW.md`)](./docs/AI_WORKFLOW.md)** — Contract-first multi-agent swarm methodology, adversarial architecture self-review, and enterprise AI governance.
-- **[ERPNext & PostgreSQL Contract (`contracts/erpnext-contract.md`)](./contracts/erpnext-contract.md)** — Exact SQL schema, views, deterministic 90-day seed signals, and CSV formula-safety rules.
-- **[Sidecar & MCP Contract (`contracts/sidecar-contract.md`)](./contracts/sidecar-contract.md)** — REST DTOs, AI forecasting formulas, and MCP JSON-RPC 2.0 specifications.
+- **[Technical Specification (`docs/TECHNICAL_SPEC.md`)](./docs/TECHNICAL_SPEC.md)** — Full architecture, database ERD, ERPNext DocType mapping, security/RBAC matrix, sample API I/O, and Cloud/CI-CD roadmap.
+- **[AI Engineering Workflow (`docs/AI_WORKFLOW.md`)](./docs/AI_WORKFLOW.md)** — How this system was designed, self-critiqued, built, and verified using a multi-agent workflow.
+- **[Contracts (`contracts/`)](./contracts/)** — Locked PostgreSQL/ERPNext schemas and NestJS/MCP API contracts.
